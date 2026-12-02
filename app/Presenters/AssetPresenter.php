@@ -23,7 +23,7 @@ class AssetPresenter extends Presenter
      *
      * @return string
      */
-    public static function dataTableLayout($hide_fields = [])
+    public static function dataTableLayout($hide_fields = [], array $additionalVisibleFields = [])
     {
         $layout = [
             [
@@ -497,7 +497,27 @@ class AssetPresenter extends Presenter
             'class' => 'hidden-print',
         ];
 
-        return json_encode(static::tablePresentation($layout, 'assets'));
+        if (in_array('dashboard_department', $additionalVisibleFields, true)) {
+            $layout[] = [
+                'field' => 'dashboard_department',
+                'scope' => 'col',
+                'searchable' => false,
+                'sortable' => false,
+                'title' => trans('general.department'),
+            ];
+        }
+        if (in_array('dashboard_recorded_value', $additionalVisibleFields, true)) {
+            $layout[] = [
+                'field' => 'dashboard_recorded_value',
+                'scope' => 'col',
+                'searchable' => false,
+                'sortable' => false,
+                'title' => trans('presentation.chart_cost_recorded_value_column'),
+                'class' => 'text-right',
+            ];
+        }
+
+        return json_encode(static::tablePresentation($layout, 'assets', $additionalVisibleFields));
     }
 
     public static function assignedAccessoriesDataTableLayout()

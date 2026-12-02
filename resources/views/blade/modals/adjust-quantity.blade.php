@@ -142,7 +142,7 @@
                     id="adjustQuantityCurrency"
                     name="currency"
                     maxlength="10"
-                    placeholder="{{ $snipeSettings->default_currency }}"
+                    placeholder="{{ Helper::currencyDisplayLabel($snipeSettings->default_currency) }}"
                 >
             </x-slot:input>
         </x-form.row>

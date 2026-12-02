@@ -64,16 +64,16 @@
                                     @endif</td>
                                 <td>{{ $license->purchase_date }}</td>
                                 <td class="text-right">
-                                    {{ $snipeSettings->default_currency }}{{ Helper::formatCurrencyOutput($license->purchase_cost) }}
+                                    {{ Helper::currencyDisplayLabel($snipeSettings->default_currency) }}{{ Helper::formatCurrencyOutput($license->purchase_cost) }}
                                 </td>
                                 <td>
                                     {{ ($license->depreciation) ? e($license->depreciation->name).' ('.trans_choice('general.months_plural', $license->depreciation->months).')' : ''  }}
                                 </td>
                                 <td class="text-right">
-                                    {{ $snipeSettings->default_currency }}{{ Helper::formatCurrencyOutput($license->getDepreciatedValue()) }}
+                                    {{ Helper::currencyDisplayLabel($snipeSettings->default_currency) }}{{ Helper::formatCurrencyOutput($license->getDepreciatedValue()) }}
                                 </td>
                                 <td class="text-right">
-                                    -{{ $snipeSettings->default_currency }}{{ Helper::formatCurrencyOutput(($license->purchase_cost - $license->getDepreciatedValue())) }}
+                                    -{{ Helper::currencyDisplayLabel($snipeSettings->default_currency) }}{{ Helper::formatCurrencyOutput(($license->purchase_cost - $license->getDepreciatedValue())) }}
                                 </td>
                             </tr>
                             @endforeach

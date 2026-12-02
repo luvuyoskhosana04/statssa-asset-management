@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Asset;
+use Illuminate\Validation\Rule;
 
 class SaveReceivingDraftRequest extends Request
 {
@@ -10,6 +11,9 @@ class SaveReceivingDraftRequest extends Request
         'request_key' => 'required|uuid',
         'company_id' => 'nullable|integer',
         'version' => 'nullable|integer|in:1,2',
+        'status_id' => 'nullable|integer',
+        'location_id' => 'nullable|integer',
+        'order_number' => 'nullable|string|max:191',
         'items.*.id' => 'nullable|uuid',
         'items.*.serial' => 'required_if:version,2|nullable|string|max:255|not_regex:/[\x00-\x1F\x7F]/u',
         'items.*.stage' => 'required_if:version,2|nullable|in:pending,received',
@@ -17,6 +21,13 @@ class SaveReceivingDraftRequest extends Request
         'items.*.asset_tag' => 'present|nullable|string|max:255',
         'items.*.model_id' => 'nullable|integer',
     ];
+
+    public function rules(): array
+    {
+        return $this->rules + [
+            'condition' => ['nullable', Rule::in(array_merge(['not_recorded'], ReceiveAssetRequest::CONDITIONS))],
+        ];
+    }
 
     public function authorize(): bool
     {

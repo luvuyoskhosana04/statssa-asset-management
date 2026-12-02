@@ -34,10 +34,11 @@ class CreateLocationsTest extends TestCase
             ->post(route('locations.store'), [
                 'name' => 'Test Location',
                 'notes' => 'Test Note',
+                'location_kind' => 'room',
             ])
             ->assertRedirect(route('locations.index'));
 
-        $this->assertTrue(Location::where('name', 'Test Location')->where('notes', 'Test Note')->exists());
+        $this->assertTrue(Location::where('name', 'Test Location')->where('notes', 'Test Note')->where('location_kind', 'room')->exists());
     }
 
     public function test_user_cannot_create_locations_with_invalid_parent()

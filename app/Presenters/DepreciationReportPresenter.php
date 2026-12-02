@@ -130,6 +130,7 @@ class DepreciationReportPresenter extends Presenter
                 'formatter' => 'dateDisplayFormatter',
             ], [
                 'field' => 'currency',
+                'formatter' => 'currencyDisplayFormatter',
                 'scope' => 'col',
                 'searchable' => false,
                 'sortable' => false,

@@ -85,6 +85,9 @@ class LowStockTransformer
                 'type' => $type,
                 'deleted_at' => null,
             ],
+            ...(array_key_exists('locations', $row) ? [
+                'locations' => e($row['locations'] ?: trans('presentation.chart_unspecified')),
+            ] : []),
             'qty' => (int) ($row['qty'] ?? 0),
             'min_amt' => (int) $row['min_amt'],
             'remaining' => (int) $row['remaining'],

@@ -14,7 +14,22 @@
         el('message').className = 'alert alert-' + (failed ? 'danger' : 'info');
         el('message').setAttribute('role', failed ? 'alert' : 'status');
     }
-    function draft() { return {version: 2, request_key: key, company_id: el('company').value, items: items}; }
+    var batchFields = {company_id: 'company', status_id: 'status', location_id: 'location', order_number: 'order', condition: 'condition'};
+    function batchSettings() {
+        return Object.fromEntries(Object.entries(batchFields).map(function ([field, id]) {
+            return [field, el(id).value.trim() || null];
+        }));
+    }
+    function draft() { return {version: 2, request_key: key, ...batchSettings(), items: items}; }
+
+    el('settings-toggle').addEventListener('click', function () {
+        var fields = el('settings-fields');
+        if (!fields.disabled && !Array.from(fields.elements).every(function (field) { return field.reportValidity(); })) return;
+        fields.disabled = !fields.disabled;
+        this.textContent = fields.disabled ? copy.change_settings : copy.apply_settings;
+        if (fields.disabled) focusScanner();
+        else el('order').focus();
+    });
     function dirty() { return !!el('barcode').value.trim() || (items.length > 0 && JSON.stringify(draft()) !== savedSnapshot); }
     function sync() {
         el('session-actions').hidden = items.length === 0;
@@ -22,12 +37,17 @@
         document.querySelectorAll('.receive-save-later').forEach(function (button) { button.disabled = busy || pending > 0 || (!items.length && !el('barcode').value.trim()); });
         root.querySelectorAll('[data-item-action], #receive-manual-open, #receive-pending-log select, #receive-pending-log input:not(#receive-barcode)').forEach(function (node) { node.disabled = busy || pending > 0; });
         el('count').textContent = replace(copy.received_count, {count: items.filter(function (item) { return item.stage === 'received'; }).length});
-        el('pending-count').textContent = replace(copy.pending_count, {count: items.filter(function (item) { return item.stage === 'pending'; }).length});
-        var guidance = active() ? replace(copy.pending_help_tag, {barcode: active().serial}) : copy.pending_help;
-        if (el('pending-help').textContent !== guidance) el('pending-help').textContent = guidance;
-        el('scan-label').textContent = active() ? replace(copy.tag_prompt, {barcode: active().serial}) : copy.original_prompt;
-        scannerInput.placeholder = active() ? copy.tag_scan_placeholder : '';
-        scannerInput.setAttribute('aria-label', active() ? replace(copy.tag_prompt, {barcode: active().serial}) : copy.original_prompt);
+        var next = active();
+        var prompt = next ? replace(copy.tag_prompt, {barcode: next.serial}) : copy.original_prompt;
+        if (el('scan-label').textContent !== prompt) el('scan-label').textContent = prompt;
+        scannerInput.placeholder = next ? copy.tag_scan_placeholder : copy.serial_placeholder;
+        if (next) {
+            el('step-serial').removeAttribute('aria-current');
+            el('step-tag').setAttribute('aria-current', 'step');
+        } else {
+            el('step-tag').removeAttribute('aria-current');
+            el('step-serial').setAttribute('aria-current', 'step');
+        }
     }
     function button(cell, item, action, label, danger) {
         var node = document.createElement('button'); node.type = 'button'; node.className = 'btn btn-' + (danger ? 'danger' : 'default') + ' btn-sm';
@@ -36,7 +56,6 @@
     }
     function draw() {
         if (!active()) activeId = (items.find(function (item) { return item.stage === 'pending'; }) || {}).id || null;
-        el('scanner-dock').appendChild(scannerInput); scannerInput.className = 'sr-only';
         el('log').replaceChildren(); el('pending-log').replaceChildren();
         items.forEach(function (item, index) {
             var waiting = item.stage === 'pending', row = document.createElement('tr'); row.dataset.index = index; row.dataset.id = item.id;
@@ -47,13 +66,6 @@
                 var serialInput = document.createElement('input'); serialInput.className = 'form-control'; serialInput.maxLength = 255;
                 serialInput.value = item.serial; serialInput.dataset.field = 'serial'; serialInput.setAttribute('aria-label', copy.barcode + ': ' + item.serial); cell.appendChild(serialInput);
                 if (item.asset_tag) { var hint = document.createElement('small'); hint.className = 'help-block'; hint.textContent = copy.tag_label + ': ' + item.asset_tag + '. ' + copy.replace_tag; cell.appendChild(hint); }
-                var tagCell = row.insertCell();
-                if (item.id === activeId) { scannerInput.className = 'form-control intake-row-tag'; tagCell.appendChild(scannerInput); }
-                else {
-                    var tagInput = document.createElement('input'); tagInput.className = 'form-control intake-row-tag'; tagInput.readOnly = true;
-                    tagInput.placeholder = copy.tag_scan_placeholder; tagInput.dataset.tagTarget = item.id;
-                    tagInput.setAttribute('aria-label', replace(copy.tag_prompt, {barcode: item.serial})); tagCell.appendChild(tagInput);
-                }
                 var actions = row.insertCell();
                 if (item.id !== activeId) button(actions, item, 'select', copy.select_tag);
                 if (item.asset_tag) button(actions, item, 'complete', copy.update_received);
@@ -61,13 +73,18 @@
                 el('pending-log').appendChild(row);
             } else {
                 row.insertCell().textContent = item.asset_tag;
-                button(row.insertCell(), item, 'review', copy.review);
+                var result = row.insertCell(), badge = document.createElement('span');
+                badge.className = 'intake-result';
+                badge.textContent = copy.tagged_status;
+                result.appendChild(badge);
+                button(result, item, 'review', copy.review);
                 el('log').appendChild(row);
             }
         });
         var waiting = items.filter(function (item) { return item.stage === 'pending'; }).length;
-        el('pending-empty').hidden = waiting > 0; el('pending-results').hidden = !waiting;
-        el('empty').hidden = items.length > waiting; el('results').hidden = items.length === waiting; sync();
+        el('pending-results').hidden = !waiting;
+        el('empty').hidden = items.length > waiting;
+        sync();
     }
     function barcodeError(barcode, target) {
         if (!barcode) return copy.empty_barcode;
@@ -97,7 +114,7 @@
                 var response = await fetch(root.dataset.check, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content}, body: JSON.stringify({barcode: barcode})});
                 var result = await response.json();
                 if (!response.ok || result.status !== 'success' || typeof result.payload.available !== 'boolean') throw new Error('check');
-                if (!result.payload.available) { scanFailure(replace(copy.exists, {barcode: barcode}), manual); return false; }
+                if (!result.payload.available) { scanFailure(target ? copy.tag_unavailable : copy.serial_received, manual); return false; }
                 if (target) {
                     target.asset_tag = barcode; target.stage = 'received'; activeId = null;
                     message(replace(copy.tagged, {barcode: barcode}), false);
@@ -146,10 +163,6 @@
         } catch (error) { input.value = item.serial; message(copy.check_failed, true); }
         setBusy(false); draw(); focusScanner();
     }
-    el('pending-log').addEventListener('focusin', function (event) {
-        if (!event.target.dataset.tagTarget || busy || pending) return;
-        activeId = event.target.dataset.tagTarget; scannerInput.value = ''; draw(); focusScanner();
-    });
     el('pending-log').addEventListener('change', updatePendingField);
     el('pending-log').addEventListener('focusout', function (event) {
         if (event.target.dataset.field === 'serial') updatePendingField(event);
@@ -193,7 +206,7 @@
         if (items.some(function (item) { return item.stage !== 'received'; })) { message(copy.unfinished, true); focusScanner(); return; }
         if (!el('status').value) { message(copy.missing_status, true); return; }
         if (!this.reportValidity()) return;
-        var body = {intake_mode: 'two_scan', request_key: key, status_id: el('status').value, company_id: el('company').value || null,
+        var body = {intake_mode: 'two_scan', request_key: key, ...batchSettings(),
             items: items.map(function (item) { return {serial: item.serial, asset_tag: item.asset_tag, model_id: item.model_id}; })};
         setBusy(true); message(copy.saving, false);
         try {
@@ -255,7 +268,12 @@
                 if (restored.version === 1) return {id: crypto.randomUUID(), serial: item.asset_tag, asset_tag: '', model_id: item.model_id, stage: 'pending'};
                 if (typeof item.serial !== 'string' || !item.serial || item.serial.length > 255 || !['pending', 'received'].includes(item.stage) || (item.stage === 'received' && !item.asset_tag)) throw new Error('draft');
                 return {id: crypto.randomUUID(), serial: item.serial, asset_tag: item.asset_tag, model_id: item.model_id, stage: item.stage};
-            }); el('company').value = restored.company_id || '';
+            });
+            Object.entries(batchFields).forEach(function ([field, id]) {
+                if (Object.prototype.hasOwnProperty.call(restored, field)) {
+                    el(id).value = restored[field] ?? '';
+                }
+            });
             items.forEach(function (item) { if (item.model_id && !modelIds.includes(item.model_id)) item.model_id = null; });
             savedSnapshot = JSON.stringify(draft()); message(restored.version === 1 ? copy.legacy_restored : copy.draft_restored, false);
         }

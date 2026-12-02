@@ -22,6 +22,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\CurrentInventory;
 use App\Notifications\WelcomeNotification;
+use App\Support\DashboardAttention;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -341,6 +342,10 @@ class UsersController extends Controller
             $users = $users->onlyTrashed();
         } elseif (($request->filled('all')) && ($request->input('all') == 'true')) {
             $users = $users->withTrashed();
+        }
+
+        if ($request->query('offboarding') === 'upcoming') {
+            DashboardAttention::people($users, today());
         }
 
         $order = $request->input('order') === 'asc' ? 'asc' : 'desc';

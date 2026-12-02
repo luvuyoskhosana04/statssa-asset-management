@@ -144,7 +144,7 @@
                                 </x-data-row>
 
                                 <x-data-row :label="trans('admin/hardware/table.current_value')" copy_what="current_value">
-                                    {{ (($asset->id) && ($asset->location) ? $asset->location->currency : $snipeSettings->default_currency) }}
+                                    {{ Helper::currencyDisplayLabel(($asset->id) && ($asset->location) ? $asset->location->currency : $snipeSettings->default_currency) }}
                                     {{ Helper::formatCurrencyOutput($asset->getDepreciatedValue() )}}
                                 </x-data-row>
 

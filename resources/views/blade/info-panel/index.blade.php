@@ -209,7 +209,7 @@
             <x-info-element>
                 <x-icon type="cost" class="fa-fw" title="{{ trans('general.unit_cost') }}" />
                 {{ trans('general.unit_cost') }}
-                {{ $unitCostCurrency }}
+                {{ Helper::currencyDisplayLabel($unitCostCurrency) }}
                 <x-copy-to-clipboard copy_what="purchase_cost" class="pull-right">
                     {{ Helper::formatCurrencyOutput($unitCost) }}
                 </x-copy-to-clipboard>
@@ -228,7 +228,7 @@
                     <x-icon type="cost" class="fa-fw" title="{{ trans('general.total_cost') }}"/>
                     {{ trans('general.total_cost') }}
                     <span class="pull-right">
-                        {{ $currency !== '' ? $currency : $snipeSettings->default_currency }}
+                        {{ Helper::currencyDisplayLabel($currency !== '' ? $currency : $snipeSettings->default_currency) }}
                         {{ Helper::formatCurrencyOutput($totalsByCurrency[$currency]) }}
                     </span>
                 </x-info-element>
@@ -245,7 +245,7 @@
                     <x-info-element class="subitem well well-sm">
                         @foreach ($totalsByCurrency as $currency => $amount)
                             <div>
-                                {{ $currency !== '' ? $currency : $snipeSettings->default_currency }}
+                                {{ Helper::currencyDisplayLabel($currency !== '' ? $currency : $snipeSettings->default_currency) }}
                                 {{ Helper::formatCurrencyOutput($amount) }}
                             </div>
                         @endforeach

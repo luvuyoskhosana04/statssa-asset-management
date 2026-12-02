@@ -3,26 +3,6 @@
     var dashboard = document.querySelector('.dashboard-modern');
     if (!dashboard || !('IntersectionObserver' in window)) return;
     var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    var jumps = Array.from(dashboard.querySelectorAll('.dashboard-jump-nav a'));
-    function markSection(id) {
-        jumps.forEach(function (link) {
-            var active = link.hash === '#' + id;
-            link.classList.toggle('is-current', active);
-            if (active) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
-        });
-    }
-    if (jumps.length) {
-        markSection('dashboard-overview');
-        var sections = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) { if (entry.isIntersecting) markSection(entry.target.id); });
-        }, {rootMargin: '-10% 0px -65% 0px', threshold: 0});
-        jumps.forEach(function (link) {
-            var section = document.getElementById(link.hash.slice(1));
-            if (section) sections.observe(section);
-            link.addEventListener('click', function () { markSection(link.hash.slice(1)); });
-        });
-    }
-
     // Observe the actual chart, including charts inserted after an API response.
     // Chart entrances run independently of the accessible number counters.
     var targets = 'section.box, .status-composition-track, .insight-donut-graphic, .utilisation-orbit, .dc-plot, .insight-composition-strip, .insight-variant-list';

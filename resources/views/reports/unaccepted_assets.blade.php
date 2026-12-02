@@ -4,7 +4,7 @@
 
 {{-- Page title --}}
 @section('title')
-    {{ trans('general.unaccepted_asset_report') }}
+    {{ trans($overdueOnly ? 'presentation.attention_acknowledgements_title' : 'general.unaccepted_asset_report') }}
     @parent
 @stop
 
@@ -12,7 +12,9 @@
 
     <div class="btn-toolbar" role="toolbar">
         <div class="btn-group mr-2" role="group">
-            @if($showDeleted)
+            @if($overdueOnly)
+                <a href="{{ route('reports/unaccepted_assets') }}" class="btn btn-default">{{ trans('presentation.attention_view_all_acknowledgements') }}</a>
+            @elseif($showDeleted)
                 <a href="{{ route('reports/unaccepted_assets') }}" class="btn btn-default" ><i class="fa fa-trash icon-white" aria-hidden="true"></i> {{ trans('general.hide_deleted') }}</a>
             @else
                 <a href="{{ route('reports/unaccepted_assets', ['deleted' => 'deleted']) }}" class="btn btn-default" ><i class="fa fa-trash icon-white" aria-hidden="true"></i> {{ trans('general.show_deleted') }}</a>
@@ -23,7 +25,7 @@
              viewers land on the report without a 403, but postAssetAcceptanceReport
              (the export target) still runs the admin-shaped authorize check
              so the download button only surfaces for reports.view holders. --}}
-        @if ($canManageAcceptances)
+        @if ($canManageAcceptances && ! $overdueOnly)
             <div class="btn-group mr-2" role="group">
                 <form method="POST" action="{{ route('reports/export/unaccepted_assets') }}" accept-charset="UTF-8" class="form-horizontal">
                 {{csrf_field()}}
@@ -44,6 +46,7 @@
             <table
                 data-cookie-id-table="unacceptedAssetsReport"
                 data-id-table="unacceptedAssetsReport"
+                @if ($overdueOnly) data-empty-message="{{ trans('presentation.attention_acknowledgements_empty') }}" @endif
                 data-side-pagination="client"
                 data-sort-order="asc"
                 data-sort-name="created_at"
@@ -57,6 +60,9 @@
             <thead>
               <tr role="row">
                 <th scope="col" class="col-sm-1" data-field="created_at" data-searchable="false" data-sortable="true">{{ trans('general.date') }}</th>
+                @if ($overdueOnly)
+                    <th scope="col" data-sortable="true">{{ trans('presentation.attention_acknowledgement_deadline') }}</th>
+                @endif
                 <th scope="col" class="col-sm-1" data-sortable="true" >{{ trans('general.type') }}</th>
                 <th scope="col" class="col-sm-1" data-sortable="true" >{{ trans('admin/companies/table.title') }}</th>
                 <th scope="col" class="col-sm-1" data-sortable="true" >{{ trans('general.category') }}</th>
@@ -77,6 +83,9 @@
                           <td>
                               {{ Helper::getFormattedDateObject($item->acceptance->created_at, 'datetime', false) }}
                           </td>
+                          @if ($overdueOnly)
+                              <td>{{ Helper::getFormattedDateObject($item->acceptance->created_at->copy()->addDays($deadlineDays), 'datetime', false) }}</td>
+                          @endif
                           {{-- Item Type --}}
                           <td>{{ $item->type }}</td>
                           {{-- Company name --}}
@@ -113,6 +122,9 @@
                                           <form method="post" class="white-space: nowrap;" action="{{ route('reports/unaccepted_assets_sent_reminder') }}">
                                               @csrf
                                               <input type="hidden" name="acceptance_id" value="{{ $item->acceptance_id }}">
+                                              @if ($overdueOnly)
+                                                  <input type="hidden" name="overdue" value="1">
+                                              @endif
                                               @if ($item->assignee && $item->assignee->email)
                                                   <button class="btn btn-sm btn-warning" data-tooltip="true" data-title="{{ trans('admin/reports/general.send_reminder') }}">
                                                       <i class="fa fa-repeat" aria-hidden="true"></i>
@@ -124,7 +136,7 @@
                                                       </a>
                                                   </span>
                                               @endif
-                                              <a href="{{ route('reports/unaccepted_assets_delete', ['acceptanceId' => $item->acceptance_id]) }}"
+                                              <a href="{{ route('reports/unaccepted_assets_delete', ['acceptanceId' => $item->acceptance_id, 'overdue' => $overdueOnly ? 1 : null]) }}"
                                                  class="btn btn-sm btn-danger delete-asset"
                                                  data-tooltip="true"
                                                  data-toggle="modal"

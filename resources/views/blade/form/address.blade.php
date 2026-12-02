@@ -1,6 +1,8 @@
 @props([
     'item' => null,
     'hasAddress2' => true,
+    'stateLabel' => null,
+    'stateHelp' => null,
 ])
 
 <x-form.row
@@ -28,7 +30,8 @@
 />
 
 <x-form.row
-    :label="trans('general.state')"
+    :label="$stateLabel ?? trans('general.state')"
+    :help_text="$stateHelp"
     :$item
     name="state"
     input_div_class="col-md-7"

@@ -83,7 +83,7 @@
                                 data-item-name="{{ e($snipe_component->name) }}"
                                 data-available="{{ (int) $snipe_component->numRemaining() }}"
                                 @if ($lastOrder && $lastOrder['unit_cost'] !== null) data-last-unit-cost="{{ $lastOrder['unit_cost'] }}" @endif
-                                @if ($lastOrder && $lastOrder['currency'] !== null) data-last-currency="{{ e($lastOrder['currency']) }}" @endif
+                                @if ($lastOrder && $lastOrder['currency'] !== null) data-last-currency="{{ Helper::currencyDisplayLabel($lastOrder['currency']) }}" @endif
                             >
                                 <x-icon type="plus-minus" class="fa-fw" />
                                 <span class="sr-only">{{ trans('general.adjust_quantity') }}</span>

@@ -29,6 +29,8 @@ use App\Models\LicenseSeat;
 use App\Models\Location;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\DashboardAssetFilters;
+use App\Support\DashboardAttention;
 use App\View\Label;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -268,6 +270,21 @@ class AssetsController extends Controller
             case 'Undeployable':
                 $assets->Undeployable();
                 break;
+            case 'ReturnsDue':
+            case 'ReturnsOverdue':
+            case 'ExpiringWarranties':
+                DashboardAttention::assets($assets, $status_type_key, today());
+                break;
+            case 'ActiveCheckedOut':
+                $assets->notArchived()->where('assets.assigned_to', '>', 0);
+                break;
+            case 'AvailableForDeployment':
+                $assets->RTD()->whereNotExists(fn ($query) => $query->selectRaw('1')
+                    ->from('project_asset')->whereColumn('project_asset.asset_id', 'assets.id'));
+                break;
+            case 'Active':
+                $assets->notArchived();
+                break;
             case 'Archived':
                 $assets->join('status_labels AS status_alias', function ($join) {
                     $join->on('status_alias.id', '=', 'assets.status_id')
@@ -338,6 +355,8 @@ class AssetsController extends Controller
                 $assets->InModelList([$request->input('model_id')]);
             }
         }
+
+        DashboardAssetFilters::apply($assets, $request);
 
         if ($request->filled('category_id')) {
             $assets->InCategory($request->input('category_id'));
@@ -517,10 +536,16 @@ class AssetsController extends Controller
             $assets = Asset::query()->whereRaw('1 = 0')->get();
         } else {
             $order = array_flip($ids);
-            $assets = Asset::query()
-                ->whereIn('assets.id', $ids)
-                ->setEagerLoads($assets->getEagerLoads())
-                ->get()
+            $page = Asset::query()->whereIn('assets.id', $ids)->setEagerLoads($assets->getEagerLoads());
+            if (is_string($request->query('chart_currency')) && $request->filled('chart_currency')) {
+                DashboardAssetFilters::valuedAssets($page)->select('assets.*')
+                    ->selectRaw(DashboardAssetFilters::AMOUNT.' AS dashboard_recorded_value')
+                    ->selectRaw(DashboardAssetFilters::CURRENCY.' AS dashboard_value_currency', DashboardAssetFilters::currencyBindings());
+                if ($request->query('chart_group') === 'department' && Gate::allows('view', User::class)) {
+                    DashboardAssetFilters::joinDepartment($page)->addSelect('cost_department.name as dashboard_department');
+                }
+            }
+            $assets = $page->get()
                 ->sortBy(fn ($model) => $order[$model->getKey()] ?? PHP_INT_MAX)
                 ->values();
         }

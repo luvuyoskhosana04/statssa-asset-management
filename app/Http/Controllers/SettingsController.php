@@ -508,6 +508,9 @@ class SettingsController extends Controller
         $setting->audit_interval = $request->input('audit_interval');
         $setting->audit_warning_days = $request->input('audit_warning_days');
         $setting->due_checkin_days = $request->input('due_checkin_days');
+        if ($request->has('acknowledgement_due_days')) {
+            $setting->acknowledgement_due_days = $request->validated('acknowledgement_due_days');
+        }
         $setting->show_alerts_in_menu = $request->input('show_alerts_in_menu', '0');
 
         if ($setting->save()) {

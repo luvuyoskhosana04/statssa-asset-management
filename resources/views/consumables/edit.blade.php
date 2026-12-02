@@ -112,7 +112,7 @@
                                 id="currency"
                                 name="currency"
                                 maxlength="10"
-                                value="{{ old('currency', $item->location->currency ?? $snipeSettings->default_currency) }}"
+                                value="{{ Helper::currencyDisplayLabel(old('currency', $item->location->currency ?? $snipeSettings->default_currency)) }}"
                                 aria-label="{{ trans('general.currency') }}"
                             />
                         </x-slot:input>

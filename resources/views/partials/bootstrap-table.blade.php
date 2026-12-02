@@ -3750,6 +3750,10 @@
         }
     }
 
+    function currencyDisplayFormatter(value) {
+        return value === 'ZAR' ? 'R' : value;
+    }
+
     function dateDisplayFormatter(value) {
         if (value) {
             return  value.formatted;

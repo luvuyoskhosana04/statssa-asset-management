@@ -16,6 +16,7 @@ use App\Http\Requests\SaveReceivingDraftRequest;
 use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\Company;
+use App\Models\Location;
 use App\Models\Statuslabel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -81,6 +82,10 @@ class AssetReceivingController extends Controller
             'models' => AssetModel::whereHas('category', fn ($q) => $q->where('category_type', 'asset'))->orderBy('name')->get(['id', 'name', 'model_number']),
             'companies' => Company::orderBy('name')->get(['id', 'name']),
             'statuses' => Statuslabel::where('archived', 0)->orderBy('name')->get(),
+            'locations' => Location::orderBy('name')->get(['id', 'name']),
+            'orderNumbers' => Asset::whereNotNull('order_number')->where('order_number', '!=', '')
+                ->distinct()->orderBy('order_number')->limit(100)->pluck('order_number'),
+            'conditions' => ReceiveAssetRequest::CONDITIONS,
             'defaultStatus' => Statuslabel::where('deployable', 1)->where('pending', 0)->where('archived', 0)->orderBy('id')->value('id'),
         ]);
     }
@@ -96,6 +101,7 @@ class AssetReceivingController extends Controller
             ['asset_tag' => $item['asset_tag'] ?? '', 'model_id' => $item['model_id'] ?? null],
             $version === 2 ? ['id' => $item['id'] ?? (string) \Illuminate\Support\Str::uuid(), 'serial' => $item['serial'] ?? '', 'stage' => $item['stage'] ?? 'pending'] : []
         ), $data['items'])];
+        $payload += array_intersect_key($data, array_flip(['status_id', 'location_id', 'order_number', 'condition']));
         DB::table('asset_receiving_drafts')->updateOrInsert(['id' => $id, 'user_id' => $request->user()->id], [
             'payload' => json_encode($payload, JSON_THROW_ON_ERROR), 'item_count' => count($data['items']), 'updated_at' => now(),
         ]);

@@ -188,7 +188,7 @@ abstract class Presenter
         ];
     }
 
-    protected static function tablePresentation(array $layout, string $profile): array
+    protected static function tablePresentation(array $layout, string $profile, array $additionalVisibleFields = []): array
     {
         $views = static::tableViews()[$profile] ?? null;
         if (! $views) {
@@ -207,7 +207,7 @@ abstract class Presenter
         if ($profile === 'requests') {
             $layout[] = ['field' => 'presentation_availability', 'title' => trans('presentation.availability'), 'formatter' => 'presentationAvailabilityFormatter', 'sortable' => false, 'switchable' => true];
         }
-        $order = array_flip($views['working']);
+        $order = array_flip(array_merge($views['working'], $additionalVisibleFields));
         foreach ($layout as &$column) {
             $column['visible'] = isset($order[$column['field']]);
             if ($profile === 'licenses' && $column['field'] === 'free_seats_count') {

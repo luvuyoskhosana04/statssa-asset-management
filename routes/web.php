@@ -1053,6 +1053,9 @@ Route::middleware(['auth'])->get(
     ->breadcrumbs(fn (Trail $trail) => $trail->push('Home', route('home'))
     );
 
+Route::get('/dashboard/low-stock', [DashboardController::class, 'lowStock'])
+    ->middleware('auth')->name('dashboard.low-stock');
+
 require __DIR__.'/web/projects.php';
 
 require __DIR__.'/web/branding.php';

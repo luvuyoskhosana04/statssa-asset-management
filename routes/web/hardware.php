@@ -35,7 +35,7 @@ Route::group(
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
                 ->push(trans('presentation.receive_title'), route('hardware.receive.index')));
         Route::get('receive-tag/create', [AssetReceivingController::class, 'create'])->name('hardware.receive.create')
-            ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.receive.index')->push(trans('presentation.receive_new'), route('hardware.receive.create')));
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.receive.index')->push(trans('presentation.receive_assets_title'), route('hardware.receive.create')));
         Route::post('receive-tag/drafts', [AssetReceivingController::class, 'saveDraft'])->name('hardware.receive.drafts.store');
         Route::get('receive-tag/drafts/{draft}', [AssetReceivingController::class, 'create'])->whereUuid('draft')->name('hardware.receive.drafts.resume')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.receive.index')->push(trans('intake.resume_draft')));

@@ -17,7 +17,7 @@ class UserPresenter extends Presenter
      *
      * @return string
      */
-    public static function dataTableLayout()
+    public static function dataTableLayout(array $additionalVisibleFields = [])
     {
         $layout = [
             [
@@ -494,7 +494,7 @@ class UserPresenter extends Presenter
             ],
         ];
 
-        return json_encode(static::tablePresentation($layout, 'users'));
+        return json_encode(static::tablePresentation($layout, 'users', $additionalVisibleFields));
     }
 
     public function emailLink()

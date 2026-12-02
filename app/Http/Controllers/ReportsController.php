@@ -26,6 +26,7 @@ use App\Models\LicenseSeat;
 use App\Models\Maintenance;
 use App\Models\ReportTemplate;
 use App\Models\Setting;
+use App\Support\CheckoutAcknowledgements;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -226,9 +227,9 @@ class ReportsController extends Controller
                             $assignedTo,
                             $locationStr,
                             Helper::getFormattedDateObject($asset->purchase_date, 'date', false),
-                            $currency.Helper::formatCurrencyOutput($asset->purchase_cost),
-                            $currency.Helper::formatCurrencyOutput($asset->getDepreciatedValue()),
-                            $currency.Helper::formatCurrencyOutput($asset->purchase_cost - $asset->getDepreciatedValue()),
+                            Helper::currencyDisplayLabel($currency).Helper::formatCurrencyOutput($asset->purchase_cost),
+                            Helper::currencyDisplayLabel($currency).Helper::formatCurrencyOutput($asset->getDepreciatedValue()),
+                            Helper::currencyDisplayLabel($currency).Helper::formatCurrencyOutput($asset->purchase_cost - $asset->getDepreciatedValue()),
                         ];
 
                         if (config('app.escape_formulas') === false) {
@@ -1402,71 +1403,18 @@ class ReportsController extends Controller
      */
     public function getAssetAcceptanceReport($deleted = false): View
     {
-        // Reports.view still opens the full report with reminder /
-        // delete actions. Non-report checkoutable viewers reach this
-        // page from the dashboard's Needs Attention widget, where an
-        // "Unaccepted acceptances" row is shown to anyone who can
-        // view at least one checkoutable type. Without widening
-        // here, that link 403s for scoped viewers. The list is
-        // filtered per-viewer below (viewable types + FMCS), and
-        // the reminder / delete action buttons stay gated behind
-        // reports.view in the blade so this widening is read-only.
-        $hasReportsView = Gate::allows('reports.view');
-        $viewableAcceptanceTypes = array_filter(
-            [Asset::class, LicenseSeat::class, Accessory::class, Component::class, Consumable::class],
-            fn (string $type) => Gate::allows('view', $type === LicenseSeat::class ? License::class : $type),
-        );
-        abort_unless($hasReportsView || $viewableAcceptanceTypes !== [], 403);
+        abort_unless(CheckoutAcknowledgements::canView(), 403);
 
         $this->disableDebugbar();
 
-        $showDeleted = $deleted == 'deleted';
-
-        $query = CheckoutAcceptance::Pending()
-            ->with([
-                'checkoutable' => function (MorphTo $query) {
-                    $query->withTrashed()->morphWith([
-                        Asset::class => ['model.category', 'assignedTo', 'company'],
-                        Accessory::class => ['category', 'checkouts', 'company'],
-                        LicenseSeat::class => ['user', 'license'],
-                        Component::class => ['assignedTo', 'company'],
-                        Consumable::class => ['company'],
-                    ]);
-                },
-                'assignedTo' => function ($query) {
-                    $query->withTrashed();
-                },
-            ])->orderByDesc('checkout_acceptances.created_at');
-
-        if ($showDeleted) {
-            $query->withTrashed();
-        }
-
-        $itemsForReport = $query->get()
-            ->filter(fn ($unaccepted) => $unaccepted->checkoutable)
-            // Type filter for scoped-viewer access. Only show
-            // acceptances whose checkoutable type this viewer can
-            // read. Skipped for reports.view holders since they see
-            // every type on the report by definition (matches
-            // pre-widen behavior). Scoped viewers get their own
-            // types, matching pendingAcceptancesCount in
-            // App\Livewire\NeedsAttention::mount().
-            ->filter(fn ($unaccepted) => $hasReportsView
-                || in_array($unaccepted->checkoutable::class, $viewableAcceptanceTypes, true))
-            // FMCS scope, mirrors sentAssetAcceptanceReminder + deleteAssetAcceptance.
-            // CheckoutAcceptance has no company_id column and does not use
-            // CompanyableTrait / CompanyableChildTrait, so it is not covered
-            // by the CompanyableScope global scope. Without this per-row
-            // check, a reports.view user scoped to Company A sees pending
-            // acceptances for items owned by Company B in both the page
-            // render and the CSV export. Same helper the two mutating
-            // actions already use.
-            ->filter(fn ($unaccepted) => $this->currentUserCanAccessAcceptance($unaccepted))
+        $overdueOnly = request()->boolean('overdue');
+        $showDeleted = ! $overdueOnly && $deleted === 'deleted';
+        $deadlineDays = $overdueOnly ? CheckoutAcknowledgements::deadlineDays() : null;
+        $itemsForReport = CheckoutAcknowledgements::pending($overdueOnly, $showDeleted)
             ->map(fn ($unaccepted) => Checkoutable::fromAcceptance($unaccepted));
+        $canManageAcceptances = Gate::allows('reports.view');
 
-        $canManageAcceptances = $hasReportsView;
-
-        return view('reports/unaccepted_assets', compact('itemsForReport', 'showDeleted', 'canManageAcceptances'));
+        return view('reports/unaccepted_assets', compact('itemsForReport', 'showDeleted', 'canManageAcceptances', 'overdueOnly', 'deadlineDays'));
     }
 
     /**
@@ -1499,11 +1447,11 @@ class ReportsController extends Controller
             Log::debug('No pending acceptances');
 
             // Redirect to the unaccepted items report page with error
-            return redirect()->route('reports/unaccepted_assets')->with('error', trans('general.bad_data'));
+            return redirect()->route('reports/unaccepted_assets', $request->boolean('overdue') ? ['overdue' => 1] : [])->with('error', trans('general.bad_data'));
         }
 
-        if (! $this->currentUserCanAccessAcceptance($acceptance)) {
-            return redirect()->route('reports/unaccepted_assets')->with('error', trans('general.insufficient_permissions'));
+        if (! CheckoutAcknowledgements::canAccess($acceptance)) {
+            return redirect()->route('reports/unaccepted_assets', $request->boolean('overdue') ? ['overdue' => 1] : [])->with('error', trans('general.insufficient_permissions'));
         }
 
         $item = $acceptance->checkoutable;
@@ -1516,7 +1464,7 @@ class ReportsController extends Controller
         if (is_null($acceptance->created_at)) {
             Log::debug('No acceptance created_at');
 
-            return redirect()->route('reports/unaccepted_assets')->with('error', trans('general.bad_data'));
+            return redirect()->route('reports/unaccepted_assets', $request->boolean('overdue') ? ['overdue' => 1] : [])->with('error', trans('general.bad_data'));
         } else {
             if ($item instanceof LicenseSeat) {
                 $logItem_res = $item->license->checkouts()->with('adminuser')->where('created_at', '=', $acceptance->created_at)->get();
@@ -1526,40 +1474,18 @@ class ReportsController extends Controller
             if ($logItem_res->isEmpty()) {
                 Log::debug('Acceptance date mismatch');
 
-                return redirect()->route('reports/unaccepted_assets')->with('error', trans('general.bad_data'));
+                return redirect()->route('reports/unaccepted_assets', $request->boolean('overdue') ? ['overdue' => 1] : [])->with('error', trans('general.bad_data'));
             }
             $logItem = $logItem_res[0];
         }
 
         if (is_null($email) || $email === '') {
-            return redirect()->route('reports/unaccepted_assets')->with('error', trans('general.no_email'));
+            return redirect()->route('reports/unaccepted_assets', $request->boolean('overdue') ? ['overdue' => 1] : [])->with('error', trans('general.no_email'));
         }
         $mailable = $this->getCheckoutMailType($acceptance, $logItem);
         Mail::to($email)->send($mailable->locale($locale));
 
-        return redirect()->route('reports/unaccepted_assets')->with('success', trans('admin/reports/general.reminder_sent'));
-    }
-
-    private function currentUserCanAccessAcceptance(CheckoutAcceptance $acceptance): bool
-    {
-        if (! Company::isFullMultipleCompanySupportEnabled()) {
-            return true;
-        }
-
-        if (auth()->user()->isSuperUser()) {
-            return true;
-        }
-
-        // Bypass Eloquent global scopes so cross-company items are still resolved for the check.
-        $checkoutableType = $acceptance->checkoutable_type;
-        $checkoutable = $checkoutableType::withoutGlobalScopes()->find($acceptance->checkoutable_id);
-
-        // LicenseSeat has no company_id of its own; the parent License carries the company.
-        if ($checkoutable instanceof LicenseSeat) {
-            $checkoutable = License::withoutGlobalScopes()->find($checkoutable->license_id);
-        }
-
-        return Company::isCurrentUserHasAccess($checkoutable);
+        return redirect()->route('reports/unaccepted_assets', $request->boolean('overdue') ? ['overdue' => 1] : [])->with('success', trans('admin/reports/general.reminder_sent'));
     }
 
     private function getCheckoutMailType(CheckoutAcceptance $acceptance, $logItem): Mailable
@@ -1602,17 +1528,17 @@ class ReportsController extends Controller
 
         if (! $acceptance) {
             // Redirect to the unaccepted assets report page with error
-            return redirect()->route('reports/unaccepted_assets')->with('error', trans('general.bad_data'));
+            return redirect()->route('reports/unaccepted_assets', request()->boolean('overdue') ? ['overdue' => 1] : [])->with('error', trans('general.bad_data'));
         }
 
-        if (! $this->currentUserCanAccessAcceptance($acceptance)) {
-            return redirect()->route('reports/unaccepted_assets')->with('error', trans('general.insufficient_permissions'));
+        if (! CheckoutAcknowledgements::canAccess($acceptance)) {
+            return redirect()->route('reports/unaccepted_assets', request()->boolean('overdue') ? ['overdue' => 1] : [])->with('error', trans('general.insufficient_permissions'));
         }
 
         if ($acceptance->delete()) {
-            return redirect()->route('reports/unaccepted_assets')->with('success', trans('admin/reports/general.acceptance_deleted'));
+            return redirect()->route('reports/unaccepted_assets', request()->boolean('overdue') ? ['overdue' => 1] : [])->with('success', trans('admin/reports/general.acceptance_deleted'));
         } else {
-            return redirect()->route('reports/unaccepted_assets')->with('error', trans('general.deletion_failed'));
+            return redirect()->route('reports/unaccepted_assets', request()->boolean('overdue') ? ['overdue' => 1] : [])->with('error', trans('general.deletion_failed'));
         }
     }
 
@@ -1655,7 +1581,7 @@ class ReportsController extends Controller
             // The CSV export path had the same missing filter as the page
             // render, so a reports.view user scoped to Company A could
             // download pending acceptances for Company B items.
-            ->filter(fn ($unaccepted) => $this->currentUserCanAccessAcceptance($unaccepted))
+            ->filter(fn ($unaccepted) => CheckoutAcknowledgements::canAccess($unaccepted))
             ->map(fn ($unaccepted) => Checkoutable::fromAcceptance($unaccepted));
 
         $header = [

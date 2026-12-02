@@ -2,7 +2,7 @@
 .barcode-intake .intake-scan-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .barcode-intake .intake-scan-heading::before,.barcode-intake .intake-scan-heading::after{display:none}
 .barcode-intake .intake-ready{background:var(--ui-success-soft);color:var(--ui-success);padding:5px 10px;border-radius:6px;font-size:12px}
-.barcode-intake .intake-barcode{height:56px;font-size:20px;max-width:900px;margin-top:8px;letter-spacing:.4px}
+.barcode-intake .intake-barcode{height:44px;font-size:16px;max-width:900px;margin-top:4px}
 .barcode-intake .intake-empty{padding:24px 10px;text-align:center;color:var(--ui-muted)}
 .barcode-intake .intake-draft-table th,.barcode-intake .intake-draft-table td{vertical-align:middle}
 .barcode-intake .intake-draft-table th[scope=row]{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;min-width:140px}
@@ -13,7 +13,7 @@
 .barcode-intake details .row{margin-top:16px}
 .barcode-intake [aria-invalid=true]{border-color:var(--ui-danger)!important}
 .barcode-intake .receipt-row-error{white-space:normal;font-size:12px;max-width:360px;margin:8px 0 0}
-@media(max-width:767px){.barcode-intake .intake-scan-card .box-body{padding:16px}.barcode-intake .intake-barcode{font-size:16px}.barcode-intake .receipt-draft-footer{align-items:stretch}.barcode-intake .receipt-draft-footer .btn{width:100%}}
+@media(max-width:767px){.barcode-intake .intake-scan-card .box-body{padding:16px}.barcode-intake .receipt-draft-footer{align-items:stretch}.barcode-intake .receipt-draft-footer .btn{width:100%}}
 .barcode-intake [hidden],#receive-manual-modal [hidden],#receive-discard-modal [hidden]{display:none!important}
 .barcode-intake .intake-guide{display:grid;grid-template-columns:210px 1fr;gap:32px;align-items:center}
 .barcode-intake .intake-guide-copy h3{font-size:18px;margin:0 0 14px;font-weight:600}
@@ -43,8 +43,6 @@
 @media(max-width:767px){.barcode-intake .intake-guide{grid-template-columns:130px 1fr;gap:18px}.barcode-intake .intake-scan-animation{padding:16px;min-height:140px}.barcode-intake .intake-draft-tools{width:100%;justify-content:space-between}.barcode-intake .intake-save-actions{width:100%}.barcode-intake .intake-save-actions .btn{flex:1}}
 @media(max-width:520px){.barcode-intake .intake-guide{grid-template-columns:1fr}.barcode-intake .intake-scan-animation{min-height:130px}.barcode-intake .intake-draft-footer>.btn{width:100%}.barcode-intake .intake-save-actions{flex-direction:column}}
 
-.barcode-intake .intake-scan-card:focus-within{box-shadow:0 0 0 2px var(--ui-focus,#e4d8c1)}
-
 .barcode-intake .intake-guide:before,.barcode-intake .intake-guide:after,.barcode-intake .intake-draft-footer:before,.barcode-intake .intake-draft-footer:after{display:none}
 .ui-refresh #receive-message.alert-danger,.ui-refresh #receive-manual-error.alert-danger,.ui-refresh #receive-draft-save-error.alert-danger{background:#fff0ee!important;color:#a12622!important;border:1px solid #e5a39e!important;border-left:4px solid #c63730!important;font-weight:600}
 .ui-refresh #receive-message.alert-danger *,.ui-refresh #receive-manual-error.alert-danger *,.ui-refresh #receive-draft-save-error.alert-danger *{color:#a12622!important}
@@ -65,7 +63,6 @@
 .ui-refresh .barcode-intake .intake-scanner-status[data-state=error]{background:#fff0ee;color:#a12622}
 .ui-refresh .barcode-intake .intake-scanner-status[data-state=paused]{background:var(--ui-warning-soft,#f4ead5);color:var(--ui-warning,#745f30)}
 .barcode-intake .intake-scanner-help{padding:0 24px 18px;margin:0;font-size:12px}
-.barcode-intake .intake-scanner-controls .btn{min-height:36px;font-size:12px}
 @media(max-width:767px){.barcode-intake .intake-scanner-controls{width:100%;justify-content:flex-start}.barcode-intake .intake-scanner-help{padding:0 16px 16px}}
 
 .receipt-history-toolbar .receiving-tabs{border-bottom:0;margin:0;padding:0;flex-shrink:0}
@@ -78,7 +75,10 @@
 /* The next Stats SA scan is captured directly in its asset row. */
 .barcode-intake .intake-active-item{border-left:0;box-shadow:none}
 .barcode-intake .intake-active-item,.barcode-intake .intake-active-item>th,.barcode-intake .intake-active-item>td{background:var(--ui-surface,#fff)!important}
-.barcode-intake .intake-pending-table th {min-width:190px;}
+.barcode-intake .intake-pending-table{table-layout:fixed}
+.barcode-intake .intake-pending-table th:first-child{width:60%;overflow-wrap:anywhere}
+.barcode-intake .intake-pending-table input{min-width:0;width:100%}
+.barcode-intake .intake-pending-table .btn{max-width:100%;overflow-wrap:anywhere}
 .barcode-intake [data-item-action] {margin:3px 6px 3px 0; white-space:normal;}
 .barcode-intake .intake-pending-table .help-block {max-width:330px; font-weight:400; font-size:12px;}
 .barcode-intake .intake-tagging-panel {margin-bottom:22px;}
@@ -88,3 +88,33 @@
 .barcode-intake .intake-pending-table .intake-row-tag{min-width:240px;font-weight:400;}
 .barcode-intake .intake-row-tag[readonly]{cursor:pointer;background:var(--ui-surface,#fff);}
 .barcode-intake .intake-pending-table :is(th,td){vertical-align:middle;}
+
+.barcode-intake .intake-settings-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;min-width:0}
+.barcode-intake .intake-settings-fields .form-group{margin-bottom:0}
+.barcode-intake .intake-settings-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ui-line)}
+.barcode-intake .intake-settings-footer .help-block{margin:0;color:var(--ui-muted)}
+.barcode-intake .intake-settings-fields .form-group{min-width:0}
+.barcode-intake .intake-session-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;align-items:start}
+.barcode-intake .intake-session-grid>.box{min-width:0;margin-bottom:0}
+.barcode-intake .intake-scan-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;list-style:none;margin:0 0 12px;padding:4px;border-radius:10px;background:var(--ui-alt);color:var(--ui-muted);font-weight:600}
+.barcode-intake .intake-scan-steps li{display:flex;align-items:center;padding:8px 10px;border-radius:7px;line-height:1.35}
+.barcode-intake .intake-scan-steps [aria-current=step]{color:var(--ui-ink);background:var(--ui-selection);box-shadow:inset 0 -2px var(--ui-primary-button)}
+.barcode-intake .intake-scan-field{margin-bottom:12px}
+.barcode-intake .intake-scan-field label{font-size:14px}
+.ui-refresh .barcode-intake .intake-barcode:focus{box-shadow:none}
+.ui-refresh .barcode-intake .intake-barcode:focus-visible{outline-offset:-2px}
+#receiving-workspace .intake-compact-action{--ui-action-radius:8px;min-height:40px!important;padding:6px 12px!important;font-size:13px}
+@media(pointer:coarse){#receiving-workspace .intake-compact-action{min-height:44px!important}}
+.barcode-intake .intake-scan-card .intake-scanner-help{padding:0;margin:0 0 12px}
+.barcode-intake .intake-scan-card .intake-scanner-help:empty{display:none}
+.barcode-intake .intake-scan-tips{margin-top:12px;border-top:1px solid var(--ui-line);color:var(--ui-muted)}
+.barcode-intake .intake-scan-tips ul{padding-inline-start:18px}
+.barcode-intake .intake-session-count{padding:5px 9px;border-radius:7px;background:var(--ui-alt);color:var(--ui-muted);font-size:12px;font-weight:600}
+.barcode-intake .intake-session-grid .intake-empty{padding:10px 12px;margin:0;border-radius:8px;background:var(--ui-alt);text-align:start;color:var(--ui-muted)}
+.barcode-intake .intake-session-grid .intake-draft-table th[scope=row]{min-width:0}
+.barcode-intake .intake-session-grid .intake-draft-table td{overflow-wrap:anywhere}
+.barcode-intake .intake-session-grid .intake-draft-table td:last-child{white-space:normal}
+.barcode-intake .intake-result{display:block;color:var(--ui-success,#496358);font-weight:600}
+.barcode-intake .intake-session-grid .intake-active-item>th{box-shadow:inset 3px 0 var(--ui-primary-button,#996735)}
+@media(max-width:991px){.barcode-intake .intake-session-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.barcode-intake .intake-scan-steps{grid-template-columns:1fr}.barcode-intake .intake-scan-steps li{padding:5px 8px}}

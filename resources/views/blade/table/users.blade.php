@@ -1,6 +1,7 @@
 @props([
     'route' => route('api.users.index'),
     'name' => 'default',
+    'cookie_id' => null,
     'presenter' => \App\Presenters\UserPresenter::dataTableLayout(),
     'fixed_right_number' => 1,
     'fixed_number' => 2,
@@ -21,6 +22,7 @@
 
     <x-table
         :$presenter
+        :$cookie_id
         :$fixed_right_number
         :$fixed_number
         show_column_search="true"

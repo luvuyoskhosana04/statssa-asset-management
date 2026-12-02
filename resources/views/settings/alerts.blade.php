@@ -137,6 +137,26 @@
                                     </x-slot:input>
                                 </x-form.row>
 
+                                <x-form.row
+                                    name="acknowledgement_due_days"
+                                    :label="trans('admin/settings/general.acknowledgement_due_days')"
+                                    :help_text="trans('admin/settings/general.acknowledgement_due_days_help')"
+                                    input_div_class="col-xs-10 col-sm-6 col-md-4 col-lg-3 col-xl-3"
+                                >
+                                    <x-slot:input>
+                                        <div class="input-group">
+                                            <x-input.text
+                                                type="number"
+                                                name="acknowledgement_due_days"
+                                                :value="old('acknowledgement_due_days', $setting->acknowledgement_due_days)"
+                                                min="1"
+                                                max="3650"
+                                            />
+                                            <span class="input-group-addon">{{ trans('general.days') }}</span>
+                                        </div>
+                                    </x-slot:input>
+                                </x-form.row>
+
                                 <!-- Due for checkin days -->
                                 <x-form.row
                                     name="due_checkin_days"

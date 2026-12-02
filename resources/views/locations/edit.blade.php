@@ -55,6 +55,18 @@
                     id="parent_id_location_select"
                 />
 
+                <x-form.row :label="trans('presentation.location_kind')" :$item name="location_kind">
+                    <x-slot:input>
+                        <select class="form-control" id="location_kind" name="location_kind">
+                            <option value="">{{ trans('presentation.location_kind_general') }}</option>
+                            <option value="head_office" @selected(old('location_kind', $item->location_kind) === 'head_office')>{{ trans('presentation.location_kind_head_office') }}</option>
+                            <option value="provincial" @selected(old('location_kind', $item->location_kind) === 'provincial')>{{ trans('presentation.location_kind_provincial') }}</option>
+                            <option value="district" @selected(old('location_kind', $item->location_kind) === 'district')>{{ trans('presentation.location_kind_district') }}</option>
+                            <option value="room" @selected(old('location_kind', $item->location_kind) === 'room')>{{ trans('presentation.location_kind_room') }}</option>
+                        </select>
+                    </x-slot:input>
+                </x-form.row>
+
                 <x-input.user-select
                     :label="trans('admin/users/table.manager')"
                     name="manager_id"
@@ -88,7 +100,7 @@
                     input_div_class="col-md-2"
                 />
 
-                <x-form.address :item="$item" />
+                <x-form.address :item="$item" :state-label="trans('presentation.chart_location_province')" :state-help="trans('presentation.location_province_help')" />
 
                 @if ($snipeSettings->ldap_enabled == 1)
                     <x-form.row

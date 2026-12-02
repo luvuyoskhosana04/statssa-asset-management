@@ -162,6 +162,16 @@ class Helper
         return $cost;
     }
 
+    public static function currencyDisplayLabel(?string $currency): ?string
+    {
+        return $currency === 'ZAR' ? 'R' : $currency;
+    }
+
+    public static function currencyCode(?string $currency): ?string
+    {
+        return $currency === 'R' ? 'ZAR' : $currency;
+    }
+
     /**
      * Static colors for pie charts.
      *
@@ -845,9 +855,9 @@ class Helper
      *
      * @return array
      */
-    public static function checkLowInventory()
+    public static function checkLowInventory(bool $belowMinimum = false)
     {
-        $alert_threshold = (int) Setting::getSettings()->alert_threshold;
+        $alert_threshold = $belowMinimum ? 0 : (int) Setting::getSettings()->alert_threshold;
 
         // Push the "below threshold" filter into SQL via havingRaw on the
         // withCount alias, so only rows that will actually alert get

@@ -5,6 +5,8 @@
     'fixed_number' => 3,
     'table_header' => trans('general.assets'),
     'status_type' => null,
+    'additional_visible_fields' => [],
+    'cookie_id' => null,
     'export_name' => null,
 ])
 
@@ -23,7 +25,8 @@
     </x-slot:bulkactions>
 
     <x-table
-        :presenter="\App\Presenters\AssetPresenter::dataTableLayout($status_type !== 'Deleted' ? ['deleted_at'] : [])"
+        :presenter="\App\Presenters\AssetPresenter::dataTableLayout($status_type !== 'Deleted' ? ['deleted_at'] : [], $additional_visible_fields)"
+        :$cookie_id
         :$fixed_right_number
         :$fixed_number
         show_column_search="true"

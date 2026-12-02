@@ -1,65 +1,28 @@
-{{-- Use the existing permission-filtered stock API and the site's configured
-     alert threshold. This dashboard table is read-only; item links open details. --}}
-@if (Gate::allows('view', \App\Models\Consumable::class)
-     || Gate::allows('view', \App\Models\Accessory::class)
-     || Gate::allows('view', \App\Models\Component::class)
-     || Gate::allows('view', \App\Models\AssetModel::class)
-     || Gate::allows('view', \App\Models\License::class))
-    <div class="box box-default dashboard-low-stock-panel">
-            <div class="box-header with-border">
-                <h2 class="box-title">
-                    {{ trans('general.dashboard_low_stock') }} <span id="dashboard-low-stock-count" class="dashboard-stock-count" aria-live="polite">{{ trans('general.loading') }}</span>
-                    {{-- Info icon: explains the formula the alert
-                         uses (remaining < min + alert_threshold) so
-                         the widget doesn't look arbitrary to someone
-                         who hasn't set a min_amt or threshold. No
-                         link on the icon since non-superuser admins
-                         see the dashboard but can't reach the alert-
-                         threshold setting. --}}
-                    <span data-tooltip="true"
-                          title="{{ trans('general.dashboard_low_stock_help', ['threshold' => (int) $snipeSettings->alert_threshold]) }}"
-                          class="text-muted"
-                          style="cursor: help;">
-                        <x-icon type="more-info" class="fa-fw"/>
-                        <span class="sr-only">{{ trans('general.dashboard_low_stock_help', ['threshold' => (int) $snipeSettings->alert_threshold]) }}</span>
-                    </span>
-                </h2>
-                <div class="box-tools pull-right">
-                    <button type="button" class="btn btn-box-tool" data-widget="collapse" aria-hidden="true">
-                        <x-icon type="minus"/>
-                        <span class="sr-only">{{ trans('general.collapse') }}</span>
-                    </button>
-                </div>
-            </div>
-            <div class="box-body">
-                <table
-                    data-cookie-id-table="dashLowStock"
-                    data-pagination="true"
-                    data-page-size="10"
-                    data-page-list="[10, 25, 50]"
-                    data-side-pagination="server"
-                    data-id-table="dashLowStock"
-                    data-sticky-header="false"
-                    data-search="false"
-                    data-show-columns="false"
-                    data-show-columns-toggle-all="false"
-                    data-show-fullscreen="false"
-                    data-show-print="false"
-                    data-show-refresh="false"
-                    data-show-export="false"
-                    data-empty-message="{{ trans('general.dashboard_low_stock_empty') }}"
-                    id="dashLowStock"
-                    class="table table-striped snipe-table snipe-table--sticky-right-1"
-                    data-url="{{ route('api.low-stock.index', ['limit' => 10]) }}">
-                    <thead>
-                        <tr>
-                            <th scope="col" data-field="item" data-formatter="polymorphicItemFormatter">{{ trans('general.name') }}</th>
-                            <th scope="col" data-field="remaining" data-sortable="true" class="text-right">{{ trans('general.remaining') }}</th>
-                            <th scope="col" data-field="min_amt" data-sortable="true" data-formatter="minAmtFormatter" class="text-right">{{ trans('general.min_amt') }}</th>
-
-                        </tr>
-                    </thead>
-                </table>
-            </div>
-        </div>
-@endif
+<table
+    data-cookie-id-table="dashboardLowStockReport"
+    data-pagination="true"
+    data-page-size="10"
+    data-page-list="[10, 25, 50]"
+    data-side-pagination="server"
+    data-id-table="dashboardLowStockReport"
+    data-sticky-header="false"
+    data-search="false"
+    data-show-columns="false"
+    data-show-columns-toggle-all="false"
+    data-show-fullscreen="false"
+    data-show-print="false"
+    data-show-refresh="false"
+    data-show-export="false"
+    data-empty-message="{{ trans('general.dashboard_low_stock_empty') }}"
+    id="dashboardLowStockReport"
+    class="table table-striped snipe-table snipe-table--sticky-right-1"
+    data-url="{{ route('api.low-stock.index', ['below_minimum' => 1]) }}">
+    <thead>
+        <tr>
+            <th scope="col" data-field="item" data-formatter="polymorphicItemFormatter">{{ trans('general.name') }}</th>
+            <th scope="col" data-field="locations">{{ trans('general.locations') }}</th>
+            <th scope="col" data-field="remaining" data-sortable="true" class="text-right">{{ trans('general.remaining') }}</th>
+            <th scope="col" data-field="min_amt" data-sortable="true" data-formatter="minAmtFormatter" class="text-right">{{ trans('general.min_amt') }}</th>
+        </tr>
+    </thead>
+</table>

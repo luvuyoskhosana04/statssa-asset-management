@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Accessory;
 use App\Models\Consumable;
+use App\Models\Location;
+use App\Models\Setting;
 use App\Models\User;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
@@ -48,6 +50,27 @@ class LowStockApiVisibilityTest extends TestCase
 
         $this->assertContains('Low Accessory', $names);
         $this->assertNotContains('Low Consumable', $names);
+    }
+
+    public function test_dashboard_review_uses_the_configured_minimum_without_the_alert_buffer(): void
+    {
+        Setting::getSettings()->forceFill(['alert_threshold' => 2])->save();
+        $viewer = User::factory()->viewAccessories()->create();
+        $room = Location::factory()->create(['name' => 'Demo Store Room']);
+        Accessory::factory()->create(['name' => 'Below minimum', 'qty' => 4, 'min_amt' => 5, 'location_id' => $room->id]);
+        Accessory::factory()->create(['name' => 'At minimum', 'qty' => 5, 'min_amt' => 5]);
+        Accessory::factory()->create(['name' => 'Within buffer', 'qty' => 6, 'min_amt' => 5]);
+        Consumable::factory()->create(['name' => 'Hidden stock', 'qty' => 1, 'min_amt' => 5]);
+
+        $reviewUrl = route('api.low-stock.index', ['below_minimum' => 1]);
+        $this->actingAs($viewer)->get(route('dashboard.low-stock'))->assertOk()->assertSee($reviewUrl);
+
+        Passport::actingAs($viewer);
+        $this->getJson(route('api.low-stock.index'))->assertOk()->assertJsonPath('total', 3);
+        $this->getJson($reviewUrl)->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('rows.0.item.name', 'Below minimum')
+            ->assertJsonPath('rows.0.locations', 'Demo Store Room');
+        $this->getJson(route('api.dashboard.insights'))->assertOk()->assertJsonPath('payload.low_stock', 1);
     }
 
     public function test_viewer_with_no_source_permissions_is_forbidden(): void

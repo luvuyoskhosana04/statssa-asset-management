@@ -1,5 +1,6 @@
 @props([
     'presenter' => null,
+    'cookie_id' => null,
     'buttons' => null,
     'export_filename' => 'export-'.date('Y-m-d'),
     'api_url' => null,
@@ -37,7 +38,7 @@
         'snipe-table--sticky-right-' . $fixed_right_number => (bool) $fixed_right_number,
         'snipe-table--sticky-left-' . $fixed_number => (bool) $fixed_number,
     ])
-    data-cookie-id-table="{{ $name }}ListingTable"
+    data-cookie-id-table="{{ $cookie_id ?? $name.'ListingTable' }}"
     data-id-table="{{ $name }}ListingTable"
     data-sort-order="{{ $sort_order }}"
     data-toolbar="#{{ Illuminate\Support\Str::camel($name) }}Toolbar"

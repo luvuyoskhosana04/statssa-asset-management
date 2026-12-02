@@ -8,6 +8,30 @@
       $requestCompanyId = request()->input('company_id');
       $requestStatusTypeId = request()->input('status_id');
       $requestPastEol = request()->boolean('past_eol');
+      $requestColumnFilters = request()->query('column_filters');
+      $requestCategoryId = filter_var(request()->query('category_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+      $requestLocationId = filter_var(request()->query('location_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+      $chartGroup = request()->query('chart_group');
+      $chartValue = request()->query('chart_value');
+      $chartCurrency = request()->query('chart_currency');
+      $isChartValue = is_string($chartCurrency) && $chartCurrency !== '';
+      $chartFields = match ($chartGroup) {
+          'status' => ['status'],
+          'category' => ['category'],
+          'location', 'province' => ['location'],
+          'manufacturer' => ['manufacturer'],
+          'department' => $isChartValue && Gate::allows('view', \App\Models\User::class) ? ['dashboard_department'] : [],
+          default => [],
+      };
+      if ($isChartValue) {
+          $chartFields[] = 'dashboard_recorded_value';
+      }
+      $attentionTitle = match ($requestStatusType) {
+          'ReturnsDue' => trans('presentation.attention_returns_title'),
+          'ReturnsOverdue' => trans('presentation.attention_overdue_title'),
+          'ExpiringWarranties' => trans('presentation.attention_warranties_title'),
+          default => null,
+      };
   @endphp
 
   @if (is_scalar($requestCompanyId) && ($company instanceof \App\Models\Company))
@@ -16,7 +40,9 @@
 
 
 
-  @if ($requestStatusType)
+  @if ($attentionTitle)
+    {{ $attentionTitle }}
+  @elseif ($requestStatusType)
       @if ($requestStatusType=='Pending')
     {{ trans('general.pending') }}
       @elseif ($requestStatusType=='RTD')
@@ -29,17 +55,31 @@
     {{ trans('general.deployed') }}
       @elseif ($requestStatusType=='Requestable')
     {{ trans('admin/hardware/general.requestable') }}
+      @elseif ($requestStatusType=='ActiveCheckedOut')
+    {{ trans('presentation.chart_checked_out_asset_prefix') }}
+      @elseif ($requestStatusType=='AvailableForDeployment')
+    {{ trans('presentation.chart_available') }}
+      @elseif ($requestStatusType=='Active')
+    {{ trans('presentation.chart_active_asset_prefix') }}
       @elseif ($requestStatusType=='Archived')
     {{ trans('general.archived') }}
       @elseif ($requestStatusType=='Deleted')
     {{ ucfirst(trans('general.deleted')) }}
       @elseif ($requestStatusType=='byod')
     {{ strtoupper(trans('general.byod')) }}
+      @endif
+  @else
+    {{ trans('general.all') }}
   @endif
-@else
-{{ trans('general.all') }}
-@endif
-{{ trans('general.assets') }}
+  @unless ($attentionTitle)
+    {{ trans('general.assets') }}
+  @endunless
+
+  @if ($chartGroup === 'status' && is_string($chartValue))
+    · {{ $chartValue }}
+  @elseif ($isChartValue)
+    · {{ \App\Helpers\Helper::currencyDisplayLabel($chartCurrency) }}
+  @endif
 
   @if (Request::has('order_number') && is_scalar($requestOrderNumber))
     : Order #{{ strval($requestOrderNumber) }}
@@ -63,8 +103,16 @@
                     'company_id' => is_scalar($requestCompanyId) ? $requestCompanyId : null,
                     'status_id' => is_scalar($requestStatusTypeId) ? $requestStatusTypeId : null,
                     'past_eol' => $requestPastEol ? 1 : null,
+                    'column_filters' => is_string($requestColumnFilters) ? $requestColumnFilters : null,
+                    'category_id' => $requestCategoryId ?: null,
+                    'location_id' => $requestLocationId ?: null,
+                    'chart_group' => is_string($chartGroup) ? $chartGroup : null,
+                    'chart_value' => is_string($chartValue) ? $chartValue : null,
+                    'chart_currency' => $isChartValue ? $chartCurrency : null,
                 ))"
                 :status_type="is_scalar($requestStatusType) ? $requestStatusType : null"
+                :additional_visible_fields="$attentionTitle ? [$requestStatusType === 'ExpiringWarranties' ? 'warranty_expires' : 'expected_checkin'] : $chartFields"
+                :cookie_id="$attentionTitle ? 'attention'.$requestStatusType.'ListingTable' : ($chartFields ? 'dashboardAssets'.ucfirst((string) $chartFields[0]).($isChartValue ? 'Value' : 'Count') : null)"
             />
         </x-box>
         <x-shiftclick/>

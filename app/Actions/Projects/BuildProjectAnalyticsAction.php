@@ -7,19 +7,22 @@ use App\Models\Asset;
 use App\Models\OrderItem;
 use App\Models\Project;
 use App\Models\Setting;
+use App\Support\OperationalAssetStatuses;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class BuildProjectAnalyticsAction
 {
-    public static function run(?string $requestedCurrency = null): array
+    public static function run(?string $requestedCurrency = null, ?Collection $projects = null): array
     {
-        $query = Project::with(['assets.location', 'assets.status']);
         $canViewAccessories = Gate::allows('view', Accessory::class);
-        if ($canViewAccessories) {
-            $query->withSum('accessories as accessories_count', 'project_accessory_allocations.qty');
-        }
-        $projects = $query->orderBy('name')->get();
+        $includeInventory = $projects !== null;
+        $projects ??= Project::query()
+            ->when($canViewAccessories, fn ($query) => $query->withSum('accessories as accessories_count', 'project_accessory_allocations.qty'))
+            ->orderBy('name')->get();
+        $projects->loadMissing(['assets.location', 'assets.status']);
         $assets = $projects->flatMap->assets->unique('id');
         $purchases = OrderItem::with('order')->where('item_type', Asset::class)->whereIn('item_id', $assets->pluck('id')->all())
             ->where('qty', '>', 0)->whereHas('order')->orderByDesc('id')->get()->unique('item_id')->keyBy('item_id');
@@ -32,11 +35,15 @@ class BuildProjectAnalyticsAction
         $currencies = [];
         $stages = ['stock' => 0, 'awaiting' => 0, 'issued' => 0, 'other' => 0];
         $rows = [];
+        $exceptions = ['lost' => 0, 'damaged' => 0, 'transit' => 0];
         $pendingReturns = 0;
         $overdue = 0;
         $missingCosts = 0;
+        $inventory = [];
+        $today = today();
         foreach ($projects as $project) {
             $row = ['name' => $project->name, 'url' => route('projects.show', $project), 'amounts' => [], 'risk' => [], 'assets' => $project->assets->count()];
+            $assetDetails = [];
             foreach ($project->assets as $asset) {
                 $purchase = $purchases->get($asset->id);
                 $currency = $purchase?->order?->currency ?: ($asset->location?->currency ?: $defaultCurrency);
@@ -49,13 +56,27 @@ class BuildProjectAnalyticsAction
                 $issued = (bool) $asset->assigned_to && ! $awaiting;
                 $stage = $awaiting ? 'awaiting' : ($issued ? 'issued' : ((int) $asset->status_id === (int) $project->reservation_status_id ? 'stock' : 'other'));
                 $stages[$stage]++;
+                $exception = OperationalAssetStatuses::exceptionCategory($asset->status?->name);
+                if ($exception !== null) {
+                    $exceptions[$exception]++;
+                }
+                if ($includeInventory) {
+                    $due = $asset->expected_checkin ? Carbon::parse($asset->expected_checkin)->startOfDay() : $project->end_date;
+                    $assetDetails[$asset->id] = [
+                        'stage' => $stage, 'due' => $due, 'overdue' => $issued && $due?->lt($today),
+                        'value' => $price === null ? null : $cents, 'currency' => $currency,
+                    ];
+                }
                 if ($issued) {
                     $pendingReturns++;
-                    if ($project->end_date->lt(today())) {
+                    if ($project->end_date->lt($today)) {
                         $overdue++;
                         $row['risk'][$currency] = ($row['risk'][$currency] ?? 0) + $cents;
                     }
                 }
+            }
+            if ($includeInventory) {
+                $inventory[$project->id] = ['amounts' => $row['amounts'], 'assets' => $assetDetails];
             }
             $rows[] = $row;
         }
@@ -74,9 +95,10 @@ class BuildProjectAnalyticsAction
         usort($rows, fn ($a, $b) => $b['value'] <=> $a['value']);
 
         return ['currency' => $currency, 'currencies' => $currencies, 'projects' => count($rows), 'assets' => $assets->count(),
+            'project_statuses' => $projects->countBy('status')->all(),
             'accessories' => $canViewAccessories ? (int) $projects->sum('accessories_count') : null,
             'value' => array_sum(array_column($rows, 'value')), 'at_risk' => array_sum(array_column($rows, 'at_risk')),
             'pending_returns' => $pendingReturns, 'overdue' => $overdue, 'missing_costs' => $missingCosts,
-            'stages' => $stages, 'rows' => $rows];
+            'exceptions' => $exceptions, 'stages' => $stages, 'rows' => $rows, 'inventory' => $inventory];
     }
 }

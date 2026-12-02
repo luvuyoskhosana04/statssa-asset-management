@@ -165,7 +165,7 @@ trait HandlesAdjustQuantity
             'supplier_id' => $request->filled('supplier_id') ? (int) $request->input('supplier_id') : null,
             'purchase_date' => $request->filled('purchase_date') ? $request->input('purchase_date') : null,
             'unit_cost' => $request->filled('unit_cost') ? (float) $request->input('unit_cost') : null,
-            'currency' => ($currencyRaw !== null && $currencyRaw !== '') ? $currencyRaw : null,
+            'currency' => ($currencyRaw !== null && $currencyRaw !== '') ? Helper::currencyCode($currencyRaw) : null,
             'notes' => ($noteRaw !== null && $noteRaw !== '') ? $noteRaw : null,
         ];
 
@@ -248,7 +248,7 @@ trait HandlesAdjustQuantity
     {
         $orderInputs = [
             'order_number' => $this->trimmedOrNull($request->input('order_number')),
-            'currency' => $this->trimmedOrNull($request->input('currency')),
+            'currency' => Helper::currencyCode($this->trimmedOrNull($request->input('currency'))),
             'supplier_id' => $request->filled('supplier_id') ? (int) $request->input('supplier_id') : null,
             'purchase_date' => $request->filled('purchase_date') ? $request->input('purchase_date') : null,
             'purchase_cost' => $request->filled('purchase_cost') ? (float) $request->input('purchase_cost') : null,

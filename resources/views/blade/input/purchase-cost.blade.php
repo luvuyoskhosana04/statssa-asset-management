@@ -31,7 +31,7 @@
                 data-msg-pattern="{{ trans('general.purchase_cost_invalid') }}"
             />
             <span class="input-group-addon">
-                {{ $currencyType ?? $snipeSettings->default_currency }}
+                {{ Helper::currencyDisplayLabel($currencyType ?? $snipeSettings->default_currency) }}
             </span>
         </div>
         <div class="col-md-9" style="padding-left: 0">

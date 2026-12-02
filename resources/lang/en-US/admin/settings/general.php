@@ -18,6 +18,8 @@ return [
     'alert_email' => 'Send alerts to',
     'alert_email_help' => 'Email addresses or distribution lists you want alerts to be sent to, comma separated.',
     'alerts_enabled' => 'Email Alerts Enabled',
+    'acknowledgement_due_days' => 'Acknowledgement deadline',
+    'acknowledgement_due_days_help' => 'Days after an acknowledgement is requested. Applies to all outstanding acknowledgements. Leave blank to disable overdue tracking.',
     'alert_interval' => 'Expiring Alerts Threshold',
     'alert_inv_threshold' => 'Inventory Alert Threshold',
     'allow_user_skin' => 'Allow User Skin',

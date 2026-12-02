@@ -25,6 +25,10 @@ class CreateReceivedAssetsAction
         usort($sorted, fn ($a, $b) => strcmp($a['asset_tag'], $b['asset_tag']));
         $settings = ['company_id' => (int) ($data['company_id'] ?? 0), 'location_id' => (int) ($data['location_id'] ?? 0),
             'status_id' => (int) $data['status_id'], 'order_number' => trim((string) ($data['order_number'] ?? '')), 'note' => trim((string) ($data['note'] ?? ''))];
+        // Keep receipts from older clients replayable when no condition was recorded.
+        if (($data['condition'] ?? 'not_recorded') !== 'not_recorded') {
+            $settings['condition'] = $data['condition'];
+        }
         $hash = hash('sha256', json_encode(['mode' => 'create-from-barcode', 'settings' => $settings, 'items' => $sorted], JSON_THROW_ON_ERROR));
         $key = strtolower($data['request_key']);
         $twoScan = ($data['intake_mode'] ?? null) === 'two_scan';
@@ -32,6 +36,18 @@ class CreateReceivedAssetsAction
             return DB::transaction(function () use ($actor, $items, $settings, $hash, $key, $twoScan): array {
                 if ($batch = DB::table('asset_receipt_batches')->where('request_key', $key)->lockForUpdate()->first()) {
                     return self::replay($actor, $batch, $hash);
+                }
+                if ($twoScan) {
+                    $missing = [];
+                    if (! isset($settings['condition'])) {
+                        $missing['condition'] = trans('presentation.receive_choose_condition');
+                    }
+                    if (! $settings['location_id']) {
+                        $missing['location_id'] = trans('general.select_location');
+                    }
+                    if ($missing) {
+                        throw ValidationException::withMessages($missing);
+                    }
                 }
                 $company = $settings['company_id'] ? Company::findOrFail($settings['company_id']) : null;
                 if (Setting::getSettings()->full_multiple_companies_support && ! $actor->hasAccess('superuser') && ! $company) {
@@ -103,7 +119,7 @@ class CreateReceivedAssetsAction
                     }
                     DB::table('asset_receipts')->insert([
                         'batch_id' => $batchId, 'asset_id' => $asset->id, 'received_by' => $actor->id,
-                        'serial' => $item['serial'] ?? '', 'previous_tag' => '', 'asset_tag' => $asset->asset_tag, 'condition' => 'not_recorded',
+                        'serial' => $item['serial'] ?? '', 'previous_tag' => '', 'asset_tag' => $asset->asset_tag, 'condition' => $settings['condition'] ?? 'not_recorded',
                         'note' => $settings['note'] ?: null, 'model_name' => $models[$item['model_id']]->name,
                         'status_id' => $status->id, 'status_name' => $status->name, 'location_id' => $location?->id,
                         'location_name' => $location?->name, 'order_number' => $settings['order_number'] ?: null,

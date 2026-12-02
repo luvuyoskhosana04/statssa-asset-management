@@ -19,11 +19,19 @@ class NewAssetIntakeTest extends TestCase
         $this->actingAs(User::factory()->superuser()->create());
         $body = $this->body();
         $body['intake_mode'] = 'two_scan';
+        $body['condition'] = 'good';
+        $body['order_number'] = 'PO-DEMO-001';
+        $body['location_id'] = Location::factory()->create()->id;
         $body['items'] = [['serial' => 'MANUFACTURER-001', 'asset_tag' => 'STATSSA-001']];
         $this->postJson(route('hardware.receive.new-batches.store'), $body)->assertJsonPath('status', 'success');
         $this->postJson(route('hardware.receive.new-batches.store'), $body)->assertJsonPath('status', 'success');
         $this->assertDatabaseHas('assets', ['serial' => 'MANUFACTURER-001', 'asset_tag' => 'STATSSA-001']);
-        $this->assertDatabaseHas('asset_receipts', ['serial' => 'MANUFACTURER-001', 'asset_tag' => 'STATSSA-001']);
+        $this->assertDatabaseHas('asset_receipts', [
+            'serial' => 'MANUFACTURER-001', 'asset_tag' => 'STATSSA-001', 'condition' => 'good',
+            'order_number' => 'PO-DEMO-001', 'location_id' => $body['location_id'], 'status_id' => $body['status_id'],
+        ]);
+        $body['condition'] = 'fair';
+        $this->postJson(route('hardware.receive.new-batches.store'), $body)->assertJsonPath('status', 'error');
         $this->assertDatabaseCount('assets', 1);
         $this->assertDatabaseCount('asset_receipt_batches', 1);
     }
@@ -31,7 +39,7 @@ class NewAssetIntakeTest extends TestCase
     public function test_two_scan_requires_both_codes_and_rejects_cross_item_collisions_atomically(): void
     {
         $this->actingAs(User::factory()->superuser()->create());
-        $body = $this->body();
+        $body = $this->body() + $this->twoScanSettings();
         $body['intake_mode'] = 'two_scan';
         foreach ([
             [['asset_tag' => 'TAG']],
@@ -49,7 +57,7 @@ class NewAssetIntakeTest extends TestCase
     {
         Asset::factory()->create(['asset_tag' => 'EXISTING-ORIGINAL']);
         $this->actingAs(User::factory()->superuser()->create());
-        $body = $this->body();
+        $body = $this->body() + $this->twoScanSettings();
         $body['intake_mode'] = 'two_scan';
         $body['items'] = [['serial' => 'EXISTING-ORIGINAL', 'asset_tag' => 'NEW-TAG']];
         $this->postJson(route('hardware.receive.new-batches.store'), $body)->assertJsonPath('status', 'error');
@@ -64,11 +72,32 @@ class NewAssetIntakeTest extends TestCase
             ['id' => (string) Str::uuid(), 'serial' => 'WAITING-001', 'asset_tag' => '', 'model_id' => null, 'stage' => 'pending'],
             ['id' => (string) Str::uuid(), 'serial' => 'ORIGINAL-002', 'asset_tag' => 'STATSSA-002', 'model_id' => null, 'stage' => 'received'],
         ]];
-        $this->postJson(route('hardware.receive.drafts.store'), $data)->assertJsonPath('status', 'success');
+        $settings = ['status_id' => Statuslabel::factory()->readyToDeploy()->create()->id,
+            'location_id' => Location::factory()->create()->id, 'order_number' => 'PO-DEMO-DRAFT', 'condition' => 'fair'];
+        $this->postJson(route('hardware.receive.drafts.store'), $data + $settings)->assertJsonPath('status', 'success');
         $payload = json_decode(DB::table('asset_receiving_drafts')->where('id', $data['request_key'])->value('payload'), true);
         $this->assertSame(2, $payload['version']);
         $this->assertEquals($data['items'], $payload['items']);
+        $this->assertEquals($settings, array_intersect_key($payload, $settings));
         $this->get(route('hardware.receive.drafts.resume', $data['request_key']))->assertOk()->assertSee('WAITING-001')->assertSee('STATSSA-002');
+        $this->assertDatabaseCount('assets', 0);
+    }
+
+    public function test_two_scan_requires_an_assessed_condition_and_location_before_creating_inventory(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $body = $this->body();
+        $body['intake_mode'] = 'two_scan';
+        $body['items'] = [['serial' => 'ORIGINAL-REQUIRED', 'asset_tag' => 'STATSSA-REQUIRED']];
+        $route = route('hardware.receive.new-batches.store');
+
+        $this->postJson($route, $body)
+            ->assertJsonPath('status', 'error')
+            ->assertJsonValidationErrors(['condition', 'location_id'], 'messages');
+        $this->postJson($route, $body + ['condition' => 'not_recorded', 'location_id' => Location::factory()->create()->id])
+            ->assertJsonPath('status', 'error')
+            ->assertJsonValidationErrors(['condition'], 'messages');
+        $this->assertDatabaseCount('asset_receipt_batches', 0);
         $this->assertDatabaseCount('assets', 0);
     }
 
@@ -77,11 +106,11 @@ class NewAssetIntakeTest extends TestCase
         $this->actingAs(User::factory()->viewAssets()->createAssets()->create());
         $data = ['request_key' => (string) Str::uuid(), 'intake_mode' => 'two_scan',
             'status_id' => Statuslabel::factory()->readyToDeploy()->create()->id,
-            'items' => [['serial' => 'ORIGINAL-NO-MODEL-1', 'asset_tag' => 'STATSSA-NO-MODEL-1']]];
+            'items' => [['serial' => 'ORIGINAL-NO-MODEL-1', 'asset_tag' => 'STATSSA-NO-MODEL-1']]] + $this->twoScanSettings();
         $this->get(route('hardware.receive.create'))->assertOk()
             ->assertDontSee('id="receive-manual-model"', false)
             ->assertDontSee('Choose an asset model')
-            ->assertSee(trans('intake.barcode'))->assertSee(trans('intake.tag_label'));
+            ->assertSee(trans('intake.barcode'))->assertSee(trans('intake.pending_tag_column'));
         $this->postJson(route('hardware.receive.new-batches.store'), $data)->assertJsonPath('status', 'success');
         $this->postJson(route('hardware.receive.new-batches.store'), $data)->assertJsonPath('status', 'success');
         $asset = Asset::where('asset_tag', 'STATSSA-NO-MODEL-1')->firstOrFail();
@@ -102,7 +131,7 @@ class NewAssetIntakeTest extends TestCase
         $this->actingAs(User::factory()->superuser()->create());
         $data = ['request_key' => (string) Str::uuid(), 'intake_mode' => 'two_scan',
             'status_id' => Statuslabel::factory()->readyToDeploy()->create()->id,
-            'items' => [['serial' => 'SAME-CODE', 'asset_tag' => 'same-code']]];
+            'items' => [['serial' => 'SAME-CODE', 'asset_tag' => 'same-code']]] + $this->twoScanSettings();
         $this->postJson(route('hardware.receive.new-batches.store'), $data)->assertJsonPath('status', 'error');
         $this->assertDatabaseCount('assets', 0);
         $this->assertDatabaseCount('models', 0);
@@ -116,11 +145,17 @@ class NewAssetIntakeTest extends TestCase
             'items' => [['asset_tag' => '000123456789'], ['asset_tag' => '000123456790']]];
     }
 
+    private function twoScanSettings(): array
+    {
+        return ['condition' => 'good', 'location_id' => Location::factory()->create()->id];
+    }
+
     public function test_scanning_page_renders_without_preparing_or_authenticating_asset_records(): void
     {
         $this->actingAs(User::factory()->viewAssets()->createAssets()->create());
-        $this->get(route('hardware.receive.create'))->assertOk()->assertSee('Scan asset barcodes')->assertSee('receive-barcode', false)
-            ->assertSee(trans('intake.scan_automatic'))
+        $this->get(route('hardware.receive.create'))->assertOk()->assertSee('receive-barcode', false)
+            ->assertSeeInOrder([trans('intake.batch_settings'), trans('intake.scan_to_receive'), trans('intake.received_title')])
+            ->assertSee(trans('intake.original_prompt'))
             ->assertSee(trans('intake.save_later'))
             ->assertSee('id="receive-manual-open"', false)
             ->assertDontSee(trans('intake.details'))

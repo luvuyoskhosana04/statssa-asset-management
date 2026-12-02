@@ -119,6 +119,12 @@ class AssetsTransformer
             'last_checkin' => Helper::getFormattedDateObject($asset->last_checkin, 'datetime'),
             'expected_checkin' => Helper::getFormattedDateObject($asset->expected_checkin, 'datetime'),
             'purchase_cost' => Helper::formatCurrencyOutput($asset->purchase_cost),
+            ...($asset->dashboard_recorded_value !== null ? [
+                'dashboard_recorded_value' => e(Helper::currencyDisplayLabel($asset->dashboard_value_currency)).' '.Helper::formatCurrencyOutput($asset->dashboard_recorded_value),
+            ] : []),
+            ...(array_key_exists('dashboard_department', $asset->getAttributes()) ? [
+                'dashboard_department' => e($asset->dashboard_department ?? trans('presentation.chart_unspecified')),
+            ] : []),
             'checkin_counter' => (int) $asset->checkin_counter,
             'checkout_counter' => (int) $asset->checkout_counter,
             'requests_counter' => (int) $asset->requests_counter,

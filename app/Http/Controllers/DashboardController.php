@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\Helper;
+use App\Support\LowStock;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Artisan;
@@ -41,5 +42,12 @@ class DashboardController extends Controller
         }
 
         return view('dashboard');
+    }
+
+    public function lowStock(): View
+    {
+        abort_unless(LowStock::canView(), 403);
+
+        return view('dashboard-low-stock');
     }
 }

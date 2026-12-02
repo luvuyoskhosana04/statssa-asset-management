@@ -23,6 +23,7 @@ class CreateReceivedAssetsRequest extends Request
             'company_id' => ['nullable', 'integer', Rule::exists('companies', 'id')->whereNull('deleted_at')],
             'location_id' => ['nullable', 'integer', Rule::exists('locations', 'id')->whereNull('deleted_at')],
             'order_number' => ['nullable', 'string', 'max:191'],
+            'condition' => ['nullable', Rule::in(array_merge(['not_recorded'], ReceiveAssetRequest::CONDITIONS))],
             'note' => ['nullable', 'string', 'max:5000'],
             'items' => ['required', 'array', 'list', 'min:1', 'max:200'],
             'items.*.asset_tag' => ['required', 'string', 'max:255', 'distinct:ignore_case', 'not_regex:/[\x00-\x1F\x7F]/u'],

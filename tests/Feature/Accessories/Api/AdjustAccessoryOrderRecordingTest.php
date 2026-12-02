@@ -55,6 +55,23 @@ class AdjustAccessoryOrderRecordingTest extends TestCase
         $this->assertEquals(12.3456, (float) $line->price);
     }
 
+    public function test_accepts_rand_label_and_records_the_currency_code(): void
+    {
+        $accessory = Accessory::factory()->create(['qty' => 2]);
+
+        $this->actingAsForApi(User::factory()->editAccessories()->create())
+            ->postJson(route('api.accessories.adjust-quantity', $accessory), [
+                'amount' => 1,
+                'note' => 'Fictional rand purchase',
+                'order_number' => 'PO-RAND-DISPLAY',
+                'unit_cost' => 125,
+                'currency' => 'R',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('orders', ['order_number' => 'PO-RAND-DISPLAY', 'currency' => 'ZAR']);
+    }
+
     public function test_audit_only_zero_delta_with_no_order_metadata_skips_order_creation()
     {
         // Zero delta and no supplier / order number / date / cost /

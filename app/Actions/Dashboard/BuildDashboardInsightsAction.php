@@ -5,9 +5,13 @@ namespace App\Actions\Dashboard;
 use App\Models\Accessory;
 use App\Models\Asset;
 use App\Models\License;
-use App\Models\OrderItem;
-use App\Models\Setting;
+use App\Models\Location;
 use App\Models\User;
+use App\Support\CheckoutAcknowledgements;
+use App\Support\DashboardAssetFilters;
+use App\Support\DashboardAttention;
+use App\Support\DashboardLocationProvinces;
+use App\Support\LowStock;
 use Illuminate\Support\Facades\Gate;
 
 class BuildDashboardInsightsAction
@@ -15,10 +19,25 @@ class BuildDashboardInsightsAction
     public static function run(): array
     {
         $start = today();
-        $end = $start->copy()->addDays(14);
-        $data = ['start' => $start->toDateString(), 'end' => $end->copy()->subDay()->toDateString(), 'assets' => null, 'offboarding' => null, 'pending_offboarding' => null];
+        $end = DashboardAttention::end($start);
+        $acknowledgements = CheckoutAcknowledgements::pending(overdueOnly: true);
+        $oldestAcknowledgement = $acknowledgements->last();
+        $data = [
+            'start' => $start->toDateString(),
+            'end' => $end->copy()->subDay()->toDateString(),
+            'assets' => null,
+            'offboarding' => null,
+            'pending_offboarding' => null,
+            'low_stock' => count(LowStock::visibleRows(belowMinimum: true)),
+            'overdue_acknowledgements' => $acknowledgements->count(),
+            'oldest_acknowledgement_deadline' => $oldestAcknowledgement?->created_at->copy()
+                ->addDays(CheckoutAcknowledgements::deadlineDays())->toDateString(),
+        ];
         if (Gate::allows('view', User::class)) {
-            $data['offboarding'] = User::where('end_date', '>=', $start)->where('end_date', '<', $end)->count();
+            $offboarding = DashboardAttention::people(User::query(), $start)
+                ->selectRaw('COUNT(*) AS total, MIN(users.end_date) AS next_end_date')->first();
+            $data['offboarding'] = (int) $offboarding->total;
+            $data['next_offboarding_date'] = $offboarding->next_end_date;
             $data['pending_offboarding'] = self::pendingOffboarding();
         }
         if (! Gate::allows('view', Asset::class)) {
@@ -26,41 +45,46 @@ class BuildDashboardInsightsAction
         }
 
         $active = Asset::notArchived();
-        $due = (clone $active)->where('assigned_to', '>', 0)->where('expected_checkin', '>=', $start)->where('expected_checkin', '<', $end)->count();
-        $overdue = (clone $active)->where('assigned_to', '>', 0)->where('expected_checkin', '<', $start)->count();
-        $warrantyIds = [];
-        foreach ((clone $active)->whereNotNull('purchase_date')->where('warranty_months', '>', 0)->select(['id', 'purchase_date', 'warranty_months'])->cursor() as $asset) {
-            if ($asset->warranty_expires?->gte($start) && $asset->warranty_expires->lt($end)) {
-                $warrantyIds[] = $asset->id;
-            }
-        }
+        $due = DashboardAttention::assets(Asset::query(), 'ReturnsDue', $start);
+        $overdue = DashboardAttention::assets(Asset::query(), 'ReturnsOverdue', $start);
+        $warranties = DashboardAttention::assets(Asset::query(), 'ExpiringWarranties', $start);
         $total = (clone $active)->count();
         $deployed = (clone $active)->where('assigned_to', '>', 0)->count();
-        $statusExpression = 'COALESCE(chart_status.name, ?)';
-        $statusBindings = [trans('presentation.chart_unspecified')];
-        if (Setting::getSettings()->dash_chart_type !== 'name') {
-            $statusExpression = 'CASE WHEN chart_status.pending = 1 THEN ? WHEN chart_status.deployable = 1 THEN ? ELSE ? END';
-            $statusBindings = [trans('general.pending'), trans('general.ready_to_deploy'), trans('general.undeployable')];
-        }
-        $statuses = (clone $active)->leftJoin('status_labels as chart_status', 'chart_status.id', '=', 'assets.status_id')
-            ->selectRaw('CASE WHEN assets.assigned_to > 0 THEN ? WHEN EXISTS (SELECT 1 FROM project_asset WHERE project_asset.asset_id = assets.id) THEN ? ELSE '.$statusExpression.' END AS label, COUNT(*) AS count', array_merge([trans('general.deployed'), trans('projects.reserved_stock')], $statusBindings))
+        [$statusExpression, $statusBindings] = DashboardAssetFilters::statusExpression();
+        $statuses = DashboardAssetFilters::withStatus(clone $active)
+            ->selectRaw($statusExpression.' AS label, COUNT(*) AS count', $statusBindings)
             ->groupBy('label')->orderByDesc('count')->get()->map(fn ($row) => ['label' => $row->label, 'count' => (int) $row->count])->all();
 
-        $byCategory = (clone $active)->leftJoin('models as chart_model', 'chart_model.id', '=', 'assets.model_id')
-            ->leftJoin('categories as chart_category', 'chart_category.id', '=', 'chart_model.category_id')
+        $byCategory = DashboardAssetFilters::withCategory(clone $active)
             ->selectRaw('chart_category.id AS group_id, chart_category.name AS label, COUNT(*) AS count, SUM(CASE WHEN assets.assigned_to IS NULL AND NOT EXISTS (SELECT 1 FROM project_asset WHERE project_asset.asset_id = assets.id) AND assets.status_id IN (SELECT id FROM status_labels WHERE deployable = 1 AND pending = 0 AND archived = 0 AND deleted_at IS NULL) THEN 1 ELSE 0 END) AS available')
             ->groupBy('chart_category.id', 'chart_category.name')->orderByDesc('count')->get()
             ->map(fn ($row) => ['id' => $row->group_id, 'label' => $row->label ?? trans('presentation.chart_unspecified'), 'count' => (int) $row->count, 'available' => (int) $row->available])->all();
-        $locations = (clone $active)->leftJoin('locations as chart_location', 'chart_location.id', '=', 'assets.location_id')
-            ->selectRaw('chart_location.id AS group_id, chart_location.name AS label, COUNT(*) AS count')
-            ->groupBy('chart_location.id', 'chart_location.name')->orderByDesc('count')->get()
-            ->map(fn ($row) => ['id' => $row->group_id, 'label' => $row->label ?? trans('presentation.chart_unspecified'), 'count' => (int) $row->count])->all();
+        $officeDetails = Location::query()->select(['locations.id', 'locations.name', 'locations.city', 'locations.state', 'locations.country', 'locations.parent_id', 'locations.location_kind']);
+        $officeCounts = (clone $active)->selectRaw('assets.location_id, COUNT(*) AS count')->groupBy('assets.location_id');
+        $officeRows = $officeDetails->leftJoinSub($officeCounts, 'chart_count', 'chart_count.location_id', '=', 'locations.id')
+            ->selectRaw('COALESCE(chart_count.count, 0) AS count');
+        $officeRows = $officeRows->orderByDesc('count')->get();
+        $provinces = DashboardLocationProvinces::resolve($officeRows);
+        if (! Gate::allows('view', Location::class)) {
+            $officeRows = $officeRows->filter(fn ($row) => $row->count > 0);
+        }
+        $locations = $officeRows->map(fn ($row) => [
+            'id' => $row->id, 'label' => $row->name, 'city' => $row->city, 'province' => $row->state,
+            'province_group' => $provinces[$row->id] ?? null,
+            'country' => $row->country, 'parent_id' => $row->parent_id, 'kind' => $row->location_kind, 'count' => (int) $row->count,
+        ])->values()->all();
+        $unlocated = $total - array_sum(array_column($locations, 'count'));
+        if ($unlocated > 0) {
+            $locations[] = ['id' => null, 'label' => trans('presentation.chart_unspecified'), 'city' => null, 'province' => null, 'country' => null, 'count' => $unlocated];
+        }
 
+        $expiringWarranties = (clone $warranties)->get(['assets.id', 'assets.purchase_date', 'assets.warranty_months']);
         $data['assets'] = [
-            'due' => $due, 'overdue' => $overdue, 'warranties' => count($warrantyIds),
-            'due_value' => self::assetValues((clone $active)->where('assigned_to', '>', 0)->where('expected_checkin', '>=', $start)->where('expected_checkin', '<', $end)),
-            'warranty_value' => self::assetValues((clone $active)->whereIn('assets.id', $warrantyIds)),
-            'total' => $total, 'deployed' => $deployed, 'statuses' => $statuses,
+            'due' => $due->count(), 'overdue' => $overdue->count(), 'warranties' => $expiringWarranties->count(),
+            'next_warranty_expiry' => $expiringWarranties->min('warranty_expires')?->toDateString(),
+            'due_value' => self::assetValues($due),
+            'warranty_value' => self::assetValues($warranties),
+            'total' => $total, 'archived' => Asset::archived()->count(), 'deployed' => $deployed, 'statuses' => $statuses,
             'categories' => $byCategory, 'locations' => $locations,
             'costs' => self::purchaseCosts(),
         ];
@@ -105,55 +129,36 @@ class BuildDashboardInsightsAction
         ];
     }
 
-    // Share one acquisition basis across totals, alert values and breakdowns.
-    // Latest order lines replace asset cost, rather than counting order history twice.
-    private static function valuedAssets($query)
-    {
-        $lastPurchase = OrderItem::where('item_type', Asset::class)->where('qty', '>', 0)
-            ->whereHas('order')->selectRaw('item_id, MAX(id) AS line_id')->groupBy('item_id');
-
-        return $query->leftJoinSub($lastPurchase, 'chart_purchase', 'chart_purchase.item_id', '=', 'assets.id')
-            ->leftJoin('order_items as chart_line', 'chart_line.id', '=', 'chart_purchase.line_id')
-            ->leftJoin('orders as chart_order', 'chart_order.id', '=', 'chart_line.order_id')
-            ->leftJoin('locations as cost_location', 'cost_location.id', '=', 'assets.location_id')
-            ->leftJoin('models as cost_model', 'cost_model.id', '=', 'assets.model_id')
-            ->leftJoin('manufacturers as cost_maker', 'cost_maker.id', '=', 'cost_model.manufacturer_id');
-    }
-
     private static function assetValues($query): array
     {
         $count = (clone $query)->count();
-        $totals = self::valueTotals(self::valuedAssets($query));
+        $totals = self::valueTotals(DashboardAssetFilters::valuedAssets($query));
 
         return ['totals' => $totals, 'unpriced' => $count - array_sum(array_column($totals, 'priced'))];
     }
 
     private static function valueTotals($query): array
     {
-        $currency = 'COALESCE(NULLIF(chart_order.currency, ?), NULLIF(cost_location.currency, ?), ?)';
-        $bindings = ['', '', Setting::getSettings()->default_currency ?: trans('presentation.chart_currency_unspecified')];
+        $currency = DashboardAssetFilters::CURRENCY;
+        $bindings = DashboardAssetFilters::currencyBindings();
 
-        return $query->whereRaw('COALESCE(chart_line.price, assets.purchase_cost) IS NOT NULL')
-            ->selectRaw($currency.' AS currency, SUM(COALESCE(chart_line.price, assets.purchase_cost)) AS amount, COUNT(*) AS priced', $bindings)
+        return $query->whereRaw(DashboardAssetFilters::AMOUNT.' IS NOT NULL')
+            ->selectRaw($currency.' AS currency, SUM('.DashboardAssetFilters::AMOUNT.') AS amount, COUNT(*) AS priced', $bindings)
             ->groupBy('currency')->orderBy('currency')->get()->map(fn ($row) => ['currency' => $row->currency, 'amount' => (float) $row->amount, 'priced' => (int) $row->priced])->all();
     }
 
     private static function purchaseCosts(): array
     {
-        $query = self::valuedAssets(Asset::notArchived());
-        $currency = 'COALESCE(NULLIF(chart_order.currency, ?), NULLIF(cost_location.currency, ?), ?)';
-        $bindings = ['', '', Setting::getSettings()->default_currency ?: trans('presentation.chart_currency_unspecified')];
-        $amount = 'COALESCE(chart_line.price, assets.purchase_cost)';
+        $query = DashboardAssetFilters::valuedAssets(Asset::notArchived());
+        $currency = DashboardAssetFilters::CURRENCY;
+        $bindings = DashboardAssetFilters::currencyBindings();
+        $amount = DashboardAssetFilters::AMOUNT;
         $totals = self::valueTotals(clone $query);
-        $groups = [
-            'location' => ['cost_location.id', 'cost_location.name'],
-            'manufacturer' => ['cost_maker.id', 'cost_maker.name'],
-        ];
+        $groups = DashboardAssetFilters::VALUE_GROUPS;
         if (Gate::allows('view', User::class)) {
-            $query->leftJoin('users as cost_user', function ($join) {
-                $join->on('cost_user.id', '=', 'assets.assigned_to')->where('assets.assigned_type', '=', User::class);
-            })->leftJoin('departments as cost_department', 'cost_department.id', '=', 'cost_user.department_id');
-            $groups['department'] = ['cost_department.id', 'cost_department.name'];
+            DashboardAssetFilters::joinDepartment($query);
+        } else {
+            unset($groups['department']);
         }
         $purchaseDate = 'COALESCE(chart_order.purchase_date, assets.purchase_date)';
         $period = "CASE WHEN YEAR($purchaseDate) > 0 AND MONTH($purchaseDate) BETWEEN 1 AND 12 THEN DATE_FORMAT($purchaseDate, '%Y-%m-01') ELSE NULL END";

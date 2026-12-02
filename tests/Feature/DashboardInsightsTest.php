@@ -44,13 +44,38 @@ class DashboardInsightsTest extends TestCase
         Asset::factory()->create($attributes);
         Asset::factory()->assignedToUser()->create($attributes);
         Asset::factory()->create(array_merge($attributes, ['status_id' => Statuslabel::factory()->pending()->create()->id]));
-        Asset::factory()->create(array_merge($attributes, ['status_id' => Statuslabel::factory()->archived()->create()->id]));
+        $archived = array_merge($attributes, ['status_id' => Statuslabel::factory()->archived()->create()->id]);
+        Asset::factory()->create($archived);
+        Asset::factory()->create($archived)->delete();
         Asset::factory()->create($attributes)->delete();
         $response = $this->actingAsForApi(User::factory()->viewAssets()->create())->getJson(route('api.dashboard.insights'))->assertOk();
-        $response->assertJsonPath('payload.assets.categories.0.count', 3)->assertJsonPath('payload.assets.categories.0.available', 1);
+        $response->assertJsonPath('payload.assets.archived', 1)->assertJsonPath('payload.assets.categories.0.count', 3)->assertJsonPath('payload.assets.categories.0.available', 1);
         $this->assertSame(3, array_sum(array_column($response->json('payload.assets.statuses'), 'count')));
         $this->assertArrayNotHasKey('department', $response->json('payload.assets.costs'));
         $response->assertJsonPath('payload.offboarding', null);
+    }
+
+    public function test_room_counts_follow_active_inventory_and_keep_its_location_hierarchy(): void
+    {
+        $district = Location::factory()->create(['location_kind' => 'district', 'state' => 'Gauteng']);
+        $room = Location::factory()->create(['location_kind' => 'room', 'parent_id' => $district->id, 'state' => null]);
+        $anotherRoom = Location::factory()->create(['location_kind' => 'room', 'parent_id' => $district->id, 'state' => null]);
+        $active = Statuslabel::factory()->readyToDeploy()->create();
+        $archived = Statuslabel::factory()->archived()->create();
+        $asset = Asset::factory()->create(['location_id' => $room->id, 'status_id' => $active->id]);
+        Asset::factory()->create(['location_id' => $room->id, 'status_id' => $archived->id]);
+        Asset::factory()->create(['location_id' => $room->id, 'status_id' => $active->id])->delete();
+        Asset::factory()->create(['location_id' => $anotherRoom->id, 'status_id' => $active->id]);
+        $this->settings->set(['show_archived_in_list' => 1]);
+
+        $this->actingAsForApi(User::factory()->superuser()->create());
+        $locations = collect($this->getJson(route('api.dashboard.insights'))->assertOk()->json('payload.assets.locations'))->keyBy('id');
+        $this->assertSame($district->id, $locations[$room->id]['parent_id']);
+        $this->assertSame('room', $locations[$room->id]['kind']);
+        $this->assertSame('district', $locations[$district->id]['kind']);
+        $this->assertSame(1, $locations[$room->id]['count']);
+        $this->getJson(route('api.assets.index', ['location_id' => $room->id, 'status_type' => 'Active']))
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('rows.0.id', $asset->id);
     }
 
     public function test_costs_keep_currencies_separate_without_double_counting_order_history(): void

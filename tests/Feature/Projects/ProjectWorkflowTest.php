@@ -7,6 +7,7 @@ use App\Models\Asset;
 use App\Models\CheckoutAcceptance;
 use App\Models\Company;
 use App\Models\Project;
+use App\Models\Statuslabel;
 use App\Models\User;
 use App\Notifications\ProjectIssueAcceptanceNotification;
 use Illuminate\Support\Facades\DB;
@@ -31,11 +32,13 @@ class ProjectWorkflowTest extends TestCase
     {
         $project = Project::factory()->create();
         $accessory = \App\Models\Accessory::factory()->create();
-        $project->accessories()->attach($accessory, ['qty' => 3, 'reference' => 'LEGACY-ALLOC-1']);
+        $location = \App\Models\Location::factory()->create(['name' => 'Accessory allocation office']);
+        $project->accessories()->attach($accessory, ['qty' => 3, 'reference' => 'LEGACY-ALLOC-1', 'from_location_id' => $location->id]);
         $this->actingAs(User::factory()->admin()->create());
         $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['accessories_count' => 3]);
         $this->get(route('projects.show', [$project, 'tab' => 'accessories']))->assertOk()
             ->assertSee($accessory->name)->assertSee('LEGACY-ALLOC-1');
+        $this->get(route('projects.show', [$project, 'tab' => 'locations']))->assertOk()->assertSee($location->name);
         $this->get(route('projects.index', ['tab' => 'analytics']))->assertOk()
             ->assertViewHas('analytics', fn ($data) => $data['accessories'] === 3);
         $this->actingAs(User::factory()->viewAssets()->create());
@@ -48,8 +51,8 @@ class ProjectWorkflowTest extends TestCase
         $own = Company::factory()->create();
         $other = Company::factory()->create();
         $project = Project::factory()->create(['company_id' => $own->id]);
-        $visible = \App\Models\Accessory::factory()->create(['company_id' => $own->id]);
-        $hidden = \App\Models\Accessory::factory()->create(['company_id' => $other->id]);
+        $visible = \App\Models\Accessory::factory()->create(['company_id' => $own->id, 'name' => 'Visible project accessory']);
+        $hidden = \App\Models\Accessory::factory()->create(['company_id' => $other->id, 'name' => 'Other company accessory']);
         $project->accessories()->attach($visible, ['qty' => 2]);
         $project->accessories()->attach($hidden, ['qty' => 9]);
         $this->settings->enableMultipleFullCompanySupport();
@@ -68,10 +71,33 @@ class ProjectWorkflowTest extends TestCase
             $asset = Asset::factory()->create(['purchase_cost' => $cost, 'location_id' => $location->id]);
             $project->assets()->attach($asset, ['original_status_id' => $asset->status_id, 'reserved_by' => auth()->id()]);
         }
+        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()
+            ->assertJsonPath('rows.0.purchase_values', ['USD 20.00', 'R 123.45']);
         $this->get(route('projects.index', ['tab' => 'analytics', 'currency' => 'ZAR']))->assertOk()
-            ->assertSee(trans('projects.analytics_tab'))->assertViewHas('analytics', fn ($data) => $data['value'] === 12345 && $data['assets'] === 3 && $data['missing_costs'] === 1 && $data['currencies'] === ['USD', 'ZAR']);
+            ->assertSee(trans('projects.analytics_tab'))->assertSee('<span>R</span> 123.45', false)
+            ->assertDontSee('id="analytics-currency"', false)
+            ->assertViewHas('analytics', fn ($data) => $data['value'] === 12345 && $data['assets'] === 3 && $data['missing_costs'] === 1 && $data['currencies'] === ['USD', 'ZAR']);
         $this->get(route('projects.index', ['tab' => 'analytics', 'currency' => 'USD']))->assertOk()
             ->assertViewHas('analytics', fn ($data) => $data['value'] === 2000 && $data['currency'] === 'USD');
+    }
+
+    public function test_analytics_counts_operational_statuses_for_allocated_assets_only(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $project = Project::factory()->create();
+        foreach (['Lost or stolen', 'Unavailable - Damaged', 'Being repaired', 'In Transit', 'Ready to Deploy'] as $name) {
+            $status = Statuslabel::where('name', $name)->first() ?? Statuslabel::factory()->create(['name' => $name]);
+            $asset = Asset::factory()->create(['status_id' => $status->id]);
+            $project->assets()->attach($asset, ['original_status_id' => $status->id, 'reserved_by' => auth()->id()]);
+        }
+        Asset::factory()->create(['status_id' => Statuslabel::where('name', 'In Transit')->firstOrFail()->id]);
+
+        $this->get(route('projects.index', ['tab' => 'analytics']))
+            ->assertOk()
+            ->assertViewHas('analytics', fn ($analytics) => $analytics['exceptions'] === ['lost' => 1, 'damaged' => 2, 'transit' => 1])
+            ->assertDontSeeText('Purchase cost, not LOGIS book value.')
+            ->assertDontSeeText('Value by project')
+            ->assertDontSeeText('All allocated assets, across currencies.');
     }
 
     public function test_analytics_renders_empty_state_and_requires_permission(): void
@@ -314,6 +340,40 @@ class ProjectWorkflowTest extends TestCase
         $this->actingAs(User::factory()->create());
         $this->getJson($url)->assertForbidden();
         $this->getJson($url.'&column_filter_meta=1')->assertForbidden();
+    }
+
+    public function test_directory_filters_and_project_details_use_the_same_allocated_inventory(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $project = Project::factory()->create(['status' => 'active', 'start_date' => today()->subMonth(), 'end_date' => today()->addDays(14)]);
+        $later = Project::factory()->create(['status' => 'active', 'end_date' => today()->addDays(15)]);
+        Project::factory()->create(['status' => 'ended', 'end_date' => today()->addDays(2)]);
+        $office = \App\Models\Location::factory()->create(['name' => 'Project test office', 'currency' => 'ZAR']);
+        $employee = User::factory()->create(['location_id' => $office->id, 'jobtitle' => 'Field Supervisor']);
+        $asset = Asset::factory()->create(['location_id' => $office->id, 'purchase_cost' => 120.50, 'assigned_to' => $employee->id,
+            'assigned_type' => User::class, 'expected_checkin' => today()->subDay()]);
+        $project->members()->attach($employee);
+        $project->assets()->attach($asset, ['original_status_id' => $asset->status_id, 'reserved_by' => auth()->id()]);
+
+        $this->getJson(route('projects.index', ['table' => 1, 'show' => 'ending']))->assertOk()
+            ->assertJsonPath('total', 1)->assertJsonPath('rows.0.code', $project->code);
+        $this->getJson(route('projects.index', ['table' => 1, 'show' => 'attention', 'project_status' => 'active']))->assertOk()
+            ->assertJsonPath('total', 1)->assertJsonPath('rows.0.code', $project->code)
+            ->assertJsonPath('rows.0.assets_count', 1)->assertJsonPath('rows.0.offices_count', 1)
+            ->assertJsonPath('rows.0.attention_count', 1)->assertJsonPath('rows.0.assets_by_status.0.count', 1)
+            ->assertJsonPath('rows.0.purchase_values.0', 'R 120.50');
+        $this->getJson(route('projects.index', ['table' => 1, 'show' => 'attention', 'project_status' => 'planned']))
+            ->assertOk()->assertJsonPath('total', 0);
+        $this->get(route('projects.show', [$project, 'tab' => 'locations']))->assertOk()
+            ->assertSee($office->name)->assertSee('R 120.50');
+        $this->get(route('projects.show', [$project, 'tab' => 'assets', 'stage' => 'attention', 'search' => $asset->asset_tag]))
+            ->assertOk()->assertSee($asset->asset_tag)->assertSee($employee->display_name)->assertSee(trans('projects.overdue'));
+        $this->get(route('projects.show', [$project, 'tab' => 'people', 'employee' => $employee->id]))->assertOk()
+            ->assertSee($employee->display_name)->assertSee('Field Supervisor')->assertSee('R 120.50');
+        $this->get(route('projects.show', [$later, 'tab' => 'people', 'employee' => $employee->id]))->assertNotFound();
+        $this->get(route('projects.index', ['tab' => 'analytics']))->assertOk()
+            ->assertSee(trans('projects.analytics_project_status'))
+            ->assertViewHas('analytics', fn ($analytics) => $analytics['project_statuses'] == ['active' => 2, 'ended' => 1]);
     }
 
     public function test_audit_can_start_another_issue_for_the_same_project(): void

@@ -2,7 +2,9 @@
 {{-- Page title --}}
 @section('title')
 
-    @if (request('status')=='deleted')
+    @if (request('offboarding') === 'upcoming')
+        {{ trans('presentation.chart_offboarding') }}
+    @elseif (request('status')=='deleted')
         {{ trans('general.deleted') }}
     @elseif (request('admins')=='true')
         {{ trans('general.show_admins') }}
@@ -11,7 +13,9 @@
     @else
         {{ trans('general.current') }}
     @endif
-    {{ trans('general.users') }}
+    @unless (request('offboarding') === 'upcoming')
+        {{ trans('general.users') }}
+    @endunless
     @parent
 
 @stop
@@ -30,8 +34,25 @@
 @section('content')
     <x-container>
         <x-box name="users" sr_only_title>
-            <x-table.users :route="route('api.users.index',
+            @php
+                $upcomingOffboarding = request('offboarding') === 'upcoming';
+                $offboardingFields = ['end_date'];
+                foreach ([
+                    'assets_count' => \App\Models\Asset::class,
+                    'accessories_count' => \App\Models\Accessory::class,
+                    'licenses_count' => \App\Models\License::class,
+                ] as $column => $model) {
+                    if (Gate::allows('view', $model)) {
+                        $offboardingFields[] = $column;
+                    }
+                }
+            @endphp
+            <x-table.users
+                :presenter="\App\Presenters\UserPresenter::dataTableLayout($upcomingOffboarding ? $offboardingFields : [])"
+                :cookie_id="$upcomingOffboarding ? 'upcomingOffboardingListingTable' : null"
+                :route="route('api.users.index',
                 [
+                    'offboarding' => $upcomingOffboarding ? 'upcoming' : null,
                     'status' => is_scalar(request('status')) ? request('status') : null,
                     'deleted'=> (request('status')=='deleted') ? 'true' : 'false',
                     'company_id' => is_scalar(request('company_id')) ? request('company_id') : null,

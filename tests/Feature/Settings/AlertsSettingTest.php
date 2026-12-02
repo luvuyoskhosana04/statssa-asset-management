@@ -28,6 +28,20 @@ class AlertsSettingTest extends TestCase
         $this->followRedirects($response)->assertSee('alert-success');
     }
 
+    public function test_superuser_can_set_and_clear_the_acknowledgement_deadline(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('settings.alerts.index'))->assertOk()->assertSee('name="acknowledgement_due_days"', false);
+
+        $this->post(route('settings.alerts.save'), ['admin_cc_always' => '0', 'acknowledgement_due_days' => 3])
+            ->assertRedirect(route('settings.index'))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('settings', ['acknowledgement_due_days' => 3]);
+
+        $this->post(route('settings.alerts.save'), ['admin_cc_always' => '0', 'acknowledgement_due_days' => ''])
+            ->assertRedirect(route('settings.index'))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('settings', ['acknowledgement_due_days' => null]);
+    }
+
     public function test_can_update_admin_cc_always_to_true()
     {
         $this->settings->disableAdminCCAlways();

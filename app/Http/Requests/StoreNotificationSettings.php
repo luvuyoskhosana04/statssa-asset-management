@@ -34,6 +34,7 @@ class StoreNotificationSettings extends FormRequest
             'alert_interval' => 'numeric|nullable|gt:0',
             'audit_warning_days' => 'numeric|nullable|gte:0',
             'due_checkin_days' => 'numeric|nullable|gt:0',
+            'acknowledgement_due_days' => 'sometimes|nullable|integer|min:1|max:3650',
             'audit_interval' => 'numeric|nullable|gt:0',
         ];
     }

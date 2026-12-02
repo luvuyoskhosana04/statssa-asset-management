@@ -120,6 +120,7 @@ class OrderItemsPresenter
             ],
             [
                 'field' => 'currency',
+                'formatter' => 'currencyDisplayFormatter',
                 'scope' => 'col',
                 'searchable' => false,
                 'sortable' => true,
