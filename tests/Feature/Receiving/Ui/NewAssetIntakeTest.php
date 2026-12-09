@@ -5,15 +5,59 @@ namespace Tests\Feature\Receiving\Ui;
 use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\Company;
+use App\Models\Department;
 use App\Models\Location;
 use App\Models\Statuslabel;
+use App\Models\Supplier;
 use App\Models\User;
+use App\Support\OfficeFilter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class NewAssetIntakeTest extends TestCase
 {
+    public function test_sample_receiving_flow_filters_history_and_never_writes_inventory(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $history = route('hardware.receive.index', ['sample' => 1]);
+        $this->get($history)->assertOk()->assertSee('RCV-20261130-003');
+        $this->get(route('hardware.receive.index', ['sample' => 1, 'location' => 'Durban Office', 'from' => '2026-11-30', 'to' => '2026-11-30']))
+            ->assertOk()->assertSee('RCV-20261130-002')->assertDontSee('RCV-20261130-003');
+        $this->get(route('hardware.receive.index', ['sample' => 1, 'q' => 'SSA000900']))
+            ->assertOk()->assertSee('RCV-20261130-003')->assertDontSee('RCV-20261130-002');
+        $this->get(route('hardware.receive.create', ['sample' => 1]))
+            ->assertOk()->assertSee('Dell Latitude 7450')->assertSee('SSA000903');
+        $this->postJson(route('hardware.receive.sample'), ['location' => 'head', 'asset_tags' => ['SSA000901', 'SSA000902', 'SSA000903']])
+            ->assertJsonPath('payload.history_url', $history);
+        $this->get(route('hardware.receive.index', ['sample' => 1, 'receipt' => 'RCV-20261130-004']))
+            ->assertOk()->assertSee('SSA000903');
+        $this->get(route('hardware.receive.index'))->assertOk()->assertDontSee('RCV-20261130-004');
+        $this->assertDatabaseCount('asset_receipts', 0);
+        $this->assertDatabaseCount('assets', 0);
+    }
+
+    public function test_scan_layout_preserves_per_asset_conditions_and_notes_in_confirmed_history(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $this->get(route('hardware.receive.create', ['layout' => 'scan']))
+            ->assertOk()->assertSee('Scan to Receive')->assertSee('Scan and confirm an asset')->assertSee('Order number (optional)')->assertDontSee('Sample data');
+        $body = $this->body() + $this->twoScanSettings();
+        $body['intake_mode'] = 'two_scan';
+        $body['items'] = [
+            ['asset_tag' => 'SCAN-1', 'serial' => 'SERIAL-1', 'delivery' => ['condition' => 'good'], 'note' => 'Packaging intact'],
+            ['asset_tag' => 'SCAN-2', 'serial' => 'SERIAL-2', 'delivery' => ['condition' => 'fair'], 'note' => 'Surface scratch'],
+        ];
+        $result = $this->postJson(route('hardware.receive.new-batches.store'), $body)->assertJsonPath('status', 'success');
+        $this->postJson(route('hardware.receive.new-batches.store'), $body)->assertJsonPath('payload.batch_id', $result->json('payload.batch_id'));
+        $this->assertDatabaseHas('asset_receipts', ['asset_tag' => 'SCAN-2', 'condition' => 'fair', 'note' => 'Surface scratch']);
+        $this->assertDatabaseHas('assets', ['asset_tag' => 'SCAN-1', 'notes' => 'Packaging intact']);
+        $reference = 'RCV-'.str_pad((string) $result->json('payload.batch_id'), 6, '0', STR_PAD_LEFT);
+        $this->get(route('hardware.receive.index', ['q' => 'SCAN-2', 'to' => now()->toDateString()]))
+            ->assertOk()->assertSee($reference)->assertSee('Applied filters')->assertSee('Clear filters');
+        $this->get(route('hardware.receive.index', ['from' => now()->addDay()->toDateString()]))->assertOk()->assertDontSee($reference);
+    }
+
     public function test_two_scan_receipt_keeps_original_serial_and_statssa_tag_and_replays_safely(): void
     {
         $this->actingAs(User::factory()->superuser()->create());
@@ -21,7 +65,7 @@ class NewAssetIntakeTest extends TestCase
         $body['intake_mode'] = 'two_scan';
         $body['condition'] = 'good';
         $body['order_number'] = 'PO-DEMO-001';
-        $body['location_id'] = Location::factory()->create()->id;
+        $body['location_id'] = $this->numberedRoom()->id;
         $body['items'] = [['serial' => 'MANUFACTURER-001', 'asset_tag' => 'STATSSA-001']];
         $this->postJson(route('hardware.receive.new-batches.store'), $body)->assertJsonPath('status', 'success');
         $this->postJson(route('hardware.receive.new-batches.store'), $body)->assertJsonPath('status', 'success');
@@ -83,6 +127,82 @@ class NewAssetIntakeTest extends TestCase
         $this->assertDatabaseCount('assets', 0);
     }
 
+    public function test_delivery_details_survive_draft_resume_and_are_saved_per_item(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $body = $this->body() + $this->twoScanSettings();
+        $body['intake_mode'] = 'two_scan';
+        $body['items'] = [
+            ['serial' => 'DELIVERY-SERIAL-1', 'asset_tag' => 'DELIVERY-TAG-1', 'delivery' => [
+                'invoice_number' => 'INV-001', 'delivery_date' => '2026-12-01',
+                'warranty_start' => '2026-12-01', 'warranty_end' => '2027-12-01',
+                'condition' => 'very_good', 'custodian' => 'Demo Recipient', 'confirmed' => true,
+            ]],
+            ['serial' => 'DELIVERY-SERIAL-2', 'asset_tag' => 'DELIVERY-TAG-2', 'delivery' => [
+                'invoice_number' => 'INV-002', 'condition' => 'poor',
+            ]],
+        ];
+        $body['condition'] = 'poor';
+        $draft = $body + ['version' => 2, 'expected' => 3, 'delivery' => ['invoice_number' => 'INV-003', 'condition' => 'poor']];
+        $draft['items'] = array_map(fn ($item) => $item + ['stage' => 'received'], $draft['items']);
+        $this->postJson(route('hardware.receive.drafts.store'), $draft)->assertJsonPath('status', 'success');
+        $this->get(route('hardware.receive.drafts.resume', $body['request_key']))
+            ->assertOk()->assertViewHas('conditions', ['very_good', 'good', 'fair', 'poor'])
+            ->assertSee('INV-001')->assertSee('INV-003');
+
+        $invalid = $body;
+        $invalid['items'][0]['delivery']['warranty_end'] = '2025-12-01';
+        $route = route('hardware.receive.new-batches.store');
+        $this->postJson($route, $invalid)->assertJsonValidationErrors(['items.0.delivery.warranty_end'], 'messages');
+        $this->assertDatabaseCount('asset_receipts', 0);
+
+        $batchId = $this->postJson($route, $body)->assertJsonPath('status', 'success')->json('payload.batch_id');
+        $this->postJson($route, $body)->assertJsonPath('payload.batch_id', $batchId);
+        $receipts = DB::table('asset_receipts')->where('batch_id', $batchId)->orderBy('id')->get();
+        $this->assertSame(['very_good', 'poor'], $receipts->pluck('condition')->all());
+        $this->assertEquals($body['items'][0]['delivery'] + ['room_number' => 'R-101'], json_decode($receipts[0]->delivery_details, true));
+        $this->get(route('hardware.receive.show', $batchId))->assertOk()
+            ->assertSee('INV-001')->assertSee('INV-002')->assertSee('Demo Recipient')->assertSee('Very Good')->assertSee('Poor');
+    }
+
+    public function test_order_and_custodian_details_survive_a_draft_and_final_receipt(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $supplier = Supplier::factory()->create(['name' => 'Demo Receipt Supplier']);
+        $body = $this->body() + $this->twoScanSettings() + [
+            'intake_mode' => 'two_scan', 'expected' => 2, 'supplier_id' => $supplier->id,
+            'purchase_date' => '2026-11-30', 'unit_price' => '120.50',
+        ];
+        $department = Department::factory()->create(['name' => 'Demo Networking']);
+        $manager = User::factory()->create(['department_id' => $department->id, 'employee_num' => '00123']);
+        $room = Location::findOrFail($body['location_id']);
+        $room->parent->update(['manager_id' => $manager->id]);
+        $body['items'] = [
+            ['serial' => 'DEMO-SERIAL-DEST', 'asset_tag' => 'DEMO-TAG-DEST', 'delivery' => [
+                'destination' => 'end_user', 'personnel_number' => '00072',
+                'department' => 'Unverified department', 'responsible_employee_number' => '99999',
+            ]],
+        ];
+        $route = route('hardware.receive.new-batches.store');
+        $this->postJson($route, $body)->assertJsonValidationErrors(['items.0.delivery.custodian'], 'messages');
+        $body['items'][0]['delivery']['custodian'] = 'Demo Custodian';
+        $draft = $body + ['version' => 2];
+        $draft['items'][0]['stage'] = 'received';
+        $this->postJson(route('hardware.receive.drafts.store'), $draft)->assertJsonPath('status', 'success');
+        $this->get(route('hardware.receive.drafts.resume', $body['request_key']))
+            ->assertOk()->assertSee('120.50')->assertSee('00072');
+
+        $batchId = $this->postJson($route, $body)->assertJsonPath('status', 'success')->json('payload.batch_id');
+        $this->postJson($route, $body)->assertJsonPath('payload.batch_id', $batchId);
+        $asset = Asset::where('asset_tag', 'DEMO-TAG-DEST')->firstOrFail();
+        $this->assertEquals($supplier->id, $asset->supplier_id);
+        $this->assertEquals(120.50, $asset->purchase_cost);
+        $this->assertSame('2026-11-30', $asset->purchase_date->toDateString());
+        $this->get(route('hardware.receive.show', $batchId))->assertOk()
+            ->assertSee('Demo Receipt Supplier')->assertSee('Demo Custodian')->assertSee('Demo Networking')->assertSee('00123')
+            ->assertSee('R-101')->assertDontSee('Unverified department');
+    }
+
     public function test_two_scan_requires_an_assessed_condition_and_location_before_creating_inventory(): void
     {
         $this->actingAs(User::factory()->superuser()->create());
@@ -94,11 +214,66 @@ class NewAssetIntakeTest extends TestCase
         $this->postJson($route, $body)
             ->assertJsonPath('status', 'error')
             ->assertJsonValidationErrors(['condition', 'location_id'], 'messages');
-        $this->postJson($route, $body + ['condition' => 'not_recorded', 'location_id' => Location::factory()->create()->id])
+        $this->postJson($route, $body + ['condition' => 'not_recorded', 'location_id' => $this->numberedRoom()->id])
             ->assertJsonPath('status', 'error')
             ->assertJsonValidationErrors(['condition'], 'messages');
         $this->assertDatabaseCount('asset_receipt_batches', 0);
         $this->assertDatabaseCount('assets', 0);
+    }
+
+    public function test_receiving_defaults_to_the_selected_office_and_accepts_it_for_both_destinations(): void
+    {
+        $homeRoom = $this->numberedRoom();
+        $otherRoom = $this->numberedRoom();
+        $user = User::factory()->superuser()->create(['location_id' => $homeRoom->id]);
+        $this->actingAs($user)->withSession([
+            OfficeFilter::SESSION_KEY => ['user' => $user->id, 'office' => $otherRoom->parent_id],
+        ]);
+        $this->get(route('hardware.receive.create'))->assertOk()
+            ->assertViewHas('defaultOffice', fn ($office) => $office->id === $otherRoom->parent_id)
+            ->assertViewHas('offices', fn ($offices) => $offices->pluck('id')->all() === [$otherRoom->parent_id])
+            ->assertDontSee('id="receive-location"', false);
+
+        $body = $this->body() + [
+            'intake_mode' => 'two_scan', 'condition' => 'good', 'location_id' => $otherRoom->parent_id,
+        ];
+        foreach (['location', 'end_user'] as $destination) {
+            $body['request_key'] = (string) Str::uuid();
+            $body['items'] = [['serial' => 'OFFICE-SERIAL-'.$destination, 'asset_tag' => 'OFFICE-TAG-'.$destination,
+                'delivery' => ['destination' => $destination, 'custodian' => 'Demo Custodian']]];
+            $this->postJson(route('hardware.receive.new-batches.store'), $body)
+                ->assertJsonPath('status', 'success');
+            $this->assertDatabaseHas('assets', ['asset_tag' => 'OFFICE-TAG-'.$destination, 'location_id' => $otherRoom->parent_id]);
+        }
+    }
+
+    public function test_order_lookup_and_receipt_use_the_selected_models_recorded_purchase_details(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $supplier = Supplier::factory()->create();
+        $model = AssetModel::factory()->create();
+        $otherModel = AssetModel::factory()->create();
+        $order = ['order_number' => 'RECEIVE-ORDER-001', 'supplier_id' => $supplier->id, 'purchase_date' => '2026-12-01'];
+        Asset::factory()->count(2)->create($order + ['model_id' => $model->id, 'purchase_cost' => 125.50]);
+        Asset::factory()->create($order + ['model_id' => $otherModel->id, 'purchase_cost' => 250]);
+        Asset::factory()->create(['order_number' => 'OTHER-ORDER']);
+
+        $this->getJson(route('hardware.receive.order-details', ['order_number' => $order['order_number']]))
+            ->assertOk()->assertJsonCount(2)->assertJsonFragment([
+                'model_id' => $model->id, 'expected' => 2, 'supplier_name' => $supplier->name,
+                'purchase_date' => '2026-12-01', 'unit_price' => '125.50',
+            ]);
+        $body = $this->body() + $this->twoScanSettings() + [
+            'intake_mode' => 'two_scan', 'derive_order_details' => true, 'order_number' => $order['order_number'],
+            'unit_price' => '1.00',
+        ];
+        $body['items'] = [['serial' => 'ORDER-SERIAL', 'asset_tag' => 'ORDER-TAG']];
+        $route = route('hardware.receive.new-batches.store');
+        $this->postJson($route, $body)->assertJsonValidationErrors(['model_id'], 'messages');
+        $body['model_id'] = $model->id;
+        $batchId = $this->postJson($route, $body)->assertJsonPath('status', 'success')->json('payload.batch_id');
+        $this->postJson($route, $body)->assertJsonPath('payload.batch_id', $batchId);
+        $this->assertDatabaseHas('assets', ['asset_tag' => 'ORDER-TAG', 'model_id' => $model->id, 'supplier_id' => $supplier->id, 'purchase_cost' => 125.50]);
     }
 
     public function test_two_barcode_receiving_needs_no_model_selection_and_reuses_unclassified_metadata(): void
@@ -109,7 +284,7 @@ class NewAssetIntakeTest extends TestCase
             'items' => [['serial' => 'ORIGINAL-NO-MODEL-1', 'asset_tag' => 'STATSSA-NO-MODEL-1']]] + $this->twoScanSettings();
         $this->get(route('hardware.receive.create'))->assertOk()
             ->assertDontSee('id="receive-manual-model"', false)
-            ->assertDontSee('Choose an asset model')
+            ->assertSee('id="receive-model" class="form-control ui-field-control" disabled', false)
             ->assertSee(trans('intake.barcode'))->assertSee(trans('intake.pending_tag_column'));
         $this->postJson(route('hardware.receive.new-batches.store'), $data)->assertJsonPath('status', 'success');
         $this->postJson(route('hardware.receive.new-batches.store'), $data)->assertJsonPath('status', 'success');
@@ -147,7 +322,14 @@ class NewAssetIntakeTest extends TestCase
 
     private function twoScanSettings(): array
     {
-        return ['condition' => 'good', 'location_id' => Location::factory()->create()->id];
+        return ['condition' => 'good', 'location_id' => $this->numberedRoom()->id];
+    }
+
+    private function numberedRoom(): Location
+    {
+        $office = Location::factory()->create(['location_kind' => 'district', 'parent_id' => null]);
+
+        return Location::factory()->create(['location_kind' => 'room', 'room_number' => 'R-101', 'parent_id' => $office->id]);
     }
 
     public function test_scanning_page_renders_without_preparing_or_authenticating_asset_records(): void
@@ -156,13 +338,28 @@ class NewAssetIntakeTest extends TestCase
         $this->get(route('hardware.receive.create'))->assertOk()->assertSee('receive-barcode', false)
             ->assertSeeInOrder([trans('intake.batch_settings'), trans('intake.scan_to_receive'), trans('intake.received_title')])
             ->assertSee(trans('intake.original_prompt'))
-            ->assertSee(trans('intake.save_later'))
+            ->assertDontSee(trans('intake.save_later'))
             ->assertSee('id="receive-manual-open"', false)
             ->assertDontSee(trans('intake.details'))
-            ->assertDontSee('id="receive-model"', false)
+            ->assertSeeInOrder(['<details class="intake-order-details">', '<select id="receive-model"'], false)
             ->assertDontSee('id="receive-start"', false)->assertDontSee('id="receive-serial-form"', false)->assertDontSee('data-lookup=', false);
         $this->assertDatabaseCount('assets', 0);
         $this->assertDatabaseCount('asset_receipt_batches', 0);
+    }
+
+    public function test_default_outcome_uses_the_three_receiving_statuses(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $available = Statuslabel::factory()->readyToDeploy()->create(['name' => 'Available']);
+        $pending = Statuslabel::where('name', 'Pending')->firstOrFail();
+        $assigned = Statuslabel::factory()->readyToDeploy()->create(['name' => 'Assigned / In Use']);
+        Statuslabel::factory()->readyToDeploy()->create(['name' => 'Demo available']);
+
+        $response = $this->get(route('hardware.receive.create'))->assertOk();
+        $this->assertSame([
+            $available->id => 'Available', $pending->id => 'Pending', $assigned->id => 'Assigned',
+        ], $response->viewData('outcomes')->all());
+        $this->assertSame($available->id, $response->viewData('defaultStatus'));
     }
 
     public function test_barcode_check_rejects_existing_tags_and_serials_without_exposing_records(): void
@@ -212,7 +409,8 @@ class NewAssetIntakeTest extends TestCase
         $this->actingAs($owner);
         $data = ['request_key' => (string) Str::uuid(), 'items' => [['asset_tag' => 'DRAFT-ONLY', 'model_id' => null]]];
         $this->postJson(route('hardware.receive.drafts.store'), $data)->assertOk()->assertJsonPath('status', 'success');
-        $this->get(route('hardware.receive.index', ['tab' => 'drafts']))->assertOk()->assertSee('Resume draft');
+        $this->get(route('hardware.receive.index', ['tab' => 'drafts']))->assertOk()
+            ->assertSee(trans('presentation.receive_audit'))->assertDontSee('Resume draft');
         $this->get(route('hardware.receive.drafts.resume', $data['request_key']))->assertOk()->assertSee('DRAFT-ONLY');
         $this->assertDatabaseCount('assets', 0);
         $this->assertDatabaseCount('asset_receipt_batches', 0);

@@ -91,11 +91,16 @@ class ComponentCheckoutTest extends TestCase implements TestsFullMultipleCompani
             ->postJson(route('api.components.checkout', $component->id), [
                 'assigned_to' => $asset->id,
                 'assigned_qty' => 1,
+                'expected_checkin' => '2026-12-11T10:30',
             ])
             ->assertOk()
             ->assertStatusMessageIs('success');
 
         $this->assertTrue($component->assets->first()->is($asset));
+        $this->assertDatabaseHas('components_assets', [
+            'component_id' => $component->id,
+            'expected_checkin' => '2026-12-11 10:30:00',
+        ]);
         $this->assertHasTheseActionLogs($component, ['create', 'checkout']);
     }
 

@@ -214,6 +214,7 @@ class UsersController extends Controller
             $users = $users->where('users.mobile', '=', $request->input('mobile'));
         }
 
+        \App\Support\OfficeFilter::apply($users, 'users.location_id');
         if ($request->filled('location_id')) {
             $users = $users->where('users.location_id', '=', $request->input('location_id'));
         }

@@ -13,12 +13,14 @@ class DashboardAttention
         return $start->copy()->addDays(14);
     }
 
-    public static function assets(Builder $query, string $status, Carbon $start): Builder
+    public static function assets(Builder $query, string $status, Carbon $start, mixed $warrantyMonths = null): Builder
     {
         $query->notArchived();
 
         if ($status === 'ExpiringWarranties') {
-            return $query->whereIntegerInRaw('assets.id', self::expiringWarrantyIds($start));
+            $end = self::warrantyWindowEnd($start, $warrantyMonths) ?? self::end($start);
+
+            return $query->whereIntegerInRaw('assets.id', self::expiringWarrantyIds($start, $end));
         }
 
         $query->where('assets.assigned_to', '>', 0);
@@ -35,9 +37,13 @@ class DashboardAttention
             ->where('users.end_date', '<', self::end($start)->toDateString());
     }
 
-    private static function expiringWarrantyIds(Carbon $start): array
+    public static function warrantyWindowEnd(Carbon $start, mixed $months): ?Carbon
     {
-        $end = self::end($start);
+        return in_array($months, ['6', '12'], true) ? $start->copy()->startOfMonth()->addMonths((int) $months) : null;
+    }
+
+    private static function expiringWarrantyIds(Carbon $start, Carbon $end): array
+    {
         $assets = Asset::notArchived()->whereNotNull('purchase_date')->where('warranty_months', '>', 0)
             ->select(['id', 'purchase_date', 'warranty_months']);
 

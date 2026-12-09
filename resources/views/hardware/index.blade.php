@@ -7,10 +7,14 @@
       $requestOrderNumber = request()->input('order_number');
       $requestCompanyId = request()->input('company_id');
       $requestStatusTypeId = request()->input('status_id');
+      $statusLabel = request()->query('status_label');
+      $statusLabel = is_string($statusLabel) ? $statusLabel : null;
+      $statusLabelTitle = trans('presentation.asset_nav_workflow')[$statusLabel] ?? $statusLabel;
       $requestPastEol = request()->boolean('past_eol');
       $requestColumnFilters = request()->query('column_filters');
       $requestCategoryId = filter_var(request()->query('category_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
       $requestLocationId = filter_var(request()->query('location_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+      $dashboardInventory = request()->query('dashboard_inventory');
       $chartGroup = request()->query('chart_group');
       $chartValue = request()->query('chart_value');
       $chartCurrency = request()->query('chart_currency');
@@ -42,6 +46,8 @@
 
   @if ($attentionTitle)
     {{ $attentionTitle }}
+  @elseif ($statusLabelTitle)
+    {{ $statusLabelTitle }}
   @elseif ($requestStatusType)
       @if ($requestStatusType=='Pending')
     {{ trans('general.pending') }}
@@ -75,7 +81,9 @@
     {{ trans('general.assets') }}
   @endunless
 
-  @if ($chartGroup === 'status' && is_string($chartValue))
+  @if (in_array($dashboardInventory, ['ready', 'receipt', 'transit', 'out'], true))
+    · {{ trans('dashboard_reference.live_filter_'.$dashboardInventory) }}
+  @elseif ($chartGroup === 'status' && is_string($chartValue))
     · {{ $chartValue }}
   @elseif ($isChartValue)
     · {{ \App\Helpers\Helper::currencyDisplayLabel($chartCurrency) }}
@@ -102,10 +110,14 @@
                     'order_number' => is_scalar($requestOrderNumber) ? strval($requestOrderNumber) : null,
                     'company_id' => is_scalar($requestCompanyId) ? $requestCompanyId : null,
                     'status_id' => is_scalar($requestStatusTypeId) ? $requestStatusTypeId : null,
+                    'status_label' => $statusLabel,
                     'past_eol' => $requestPastEol ? 1 : null,
                     'column_filters' => is_string($requestColumnFilters) ? $requestColumnFilters : null,
                     'category_id' => $requestCategoryId ?: null,
                     'location_id' => $requestLocationId ?: null,
+                    'dashboard_inventory' => is_string($dashboardInventory) ? $dashboardInventory : null,
+                    'dashboard_warranty_months' => in_array(request()->query('dashboard_warranty_months'), ['6', '12'], true)
+                        ? request()->query('dashboard_warranty_months') : null,
                     'chart_group' => is_string($chartGroup) ? $chartGroup : null,
                     'chart_value' => is_string($chartValue) ? $chartValue : null,
                     'chart_currency' => $isChartValue ? $chartCurrency : null,

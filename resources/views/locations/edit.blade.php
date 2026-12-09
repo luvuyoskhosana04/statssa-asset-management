@@ -67,6 +67,8 @@
                     </x-slot:input>
                 </x-form.row>
 
+                <x-form.row :label="trans('intake.room_number')" :$item name="room_number" maxlength="64" />
+
                 <x-input.user-select
                     :label="trans('admin/users/table.manager')"
                     name="manager_id"

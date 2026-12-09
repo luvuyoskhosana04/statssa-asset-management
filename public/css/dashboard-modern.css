@@ -37,6 +37,8 @@ body.ui-refresh .dashboard-modern .dashboard-canvas:before,body.ui-refresh .dash
 body.ui-refresh .dashboard-modern .dashboard-canvas>[class*=col-]{grid-column:span 4;float:none;width:auto;padding:0;min-width:0;display:flex;flex-direction:column}
 body.ui-refresh .dashboard-modern .dashboard-canvas>.dashboard-status-panel{grid-column:span 8}
 body.ui-refresh .dashboard-modern .dashboard-canvas>.dashboard-purchase-panel,body.ui-refresh .dashboard-modern .dashboard-canvas>.dashboard-canvas-heading{grid-column:1/-1}
+body.ui-refresh .dashboard-modern .dashboard-canvas.dashboard-purchase-grid>.col-md-6{grid-column:span 6}
+body.ui-refresh .dashboard-modern .dashboard-canvas.dashboard-purchase-grid>.col-md-12{grid-column:1/-1}
 body.ui-refresh .dashboard-modern .dashboard-canvas-heading .dashboard-section-heading{margin-bottom:0}
 body.ui-refresh .dashboard-modern .dashboard-canvas>.dashboard-category-panel,body.ui-refresh .dashboard-modern .dashboard-canvas>.dashboard-location-panel,body.ui-refresh .dashboard-modern .dashboard-canvas>.dashboard-availability-panel{grid-column:span 4}
 /* A single, confident status hero with exact values below the composition. */
@@ -189,7 +191,7 @@ body.ui-refresh .dashboard-studio .dc-inspector-label{font-size:11px;color:var(-
 body.ui-refresh .dashboard-studio .dc-inspector-value{color:var(--ui-ink);font-size:21px;font-weight:450;letter-spacing:-.6px;overflow-wrap:anywhere}
 body.ui-refresh .dashboard-studio .dc-plot{display:flex;gap:10px;position:relative;padding:0 3px;background:repeating-linear-gradient(to top,transparent 0 calc(33.333% - 1px),color-mix(in srgb,var(--ui-ink) 3.1%,transparent) calc(33.333% - 1px) 33.333%);min-height:185px}
 body.ui-refresh .dashboard-studio .dc-column{flex:1;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;color:var(--ui-muted)!important;cursor:pointer;min-height:0!important;height:auto!important}
-body.ui-refresh .dashboard-studio .dc-column-measure{height:160px;display:block;width:100%;position:relative;border-radius:11px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ui-ink) 1.2%,transparent) 0 3px,color-mix(in srgb,var(--ui-ink) 4.7%,transparent) 3px 4px,color-mix(in srgb,var(--ui-ink) 1.2%,transparent) 4px 8px);border:1px solid color-mix(in srgb,var(--ui-ink) 3.1%,transparent);overflow:hidden}
+body.ui-refresh .dashboard-studio .dc-column-measure{height:160px;display:block;width:100%;position:relative;border-radius:11px;background:var(--ui-alt);border:1px solid color-mix(in srgb,var(--ui-ink) 3.1%,transparent);overflow:hidden}
 body.ui-refresh .dashboard-studio .dc-bar{display:block;position:absolute;inset-inline:0;border-radius:10px;background:linear-gradient(to top,color-mix(in srgb,var(--ui-chart-series-1) 80%,var(--ui-ink)),var(--ui-chart-series-2));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ui-ink) 12.5%,transparent);transition:background .25s,filter .25s,box-shadow .25s}
 body.ui-refresh .dashboard-studio .dc-bar.is-zero{height:2px!important;background:var(--ui-muted)}
 body.ui-refresh .dashboard-studio .dc-column.is-selected .dc-bar{background:linear-gradient(0deg,color-mix(in srgb,var(--ui-chart-series-2) 80%,var(--ui-ink)),var(--ui-chart-series-2));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ui-ink) 37.6%,transparent);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--ui-chart-series-2) 40.0%,transparent))}
@@ -225,8 +227,7 @@ body.ui-refresh .dashboard-studio .insight-deployable{font-size:12px}
 body.ui-refresh .dashboard-studio .insight-summary .insight-period{font-size:11px}
 body.ui-refresh .dashboard-studio .dc-column-label{font-size:11px}
 body.ui-refresh .dashboard-studio .dc-scale{font-size:11px}
-body.ui-refresh .dashboard-studio .dc-column-measure{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ui-ink) 0.4%,transparent) 0 3px,color-mix(in srgb,var(--ui-ink) 3.1%,transparent) 3px 4px,color-mix(in srgb,var(--ui-ink) 0.4%,transparent) 4px 8px)}
-body.ui-refresh .dashboard-studio #purchase-history-chart .dc-column-measure{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ui-ink) 0.4%,transparent) 0 4px,color-mix(in srgb,var(--ui-ink) 3.5%,transparent) 4px 5px,color-mix(in srgb,var(--ui-ink) 0.4%,transparent) 5px 9px)}
+body.ui-refresh .dashboard-studio .dc-column-measure{background:var(--ui-alt)}
 @media(max-width:767px){body.ui-refresh .dashboard-studio #purchase-history-chart .dc-plot{overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--ui-chart-series-2) transparent}body.ui-refresh .dashboard-studio #purchase-history-chart .dc-column{flex:0 0 44px;min-width:44px}body.ui-refresh .dashboard-studio #purchase-history-chart .dc-column-label{font-size:10px}}
 body.ui-refresh .dashboard-studio .purchase-studio>*{min-width:0}
 body.ui-refresh .dashboard-studio #purchase-history-chart{max-width:100%;min-width:0}

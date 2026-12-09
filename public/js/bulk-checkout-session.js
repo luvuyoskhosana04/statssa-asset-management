@@ -19,7 +19,9 @@
     };
     const targetId = () => mode === 'user' ? form.querySelector('[name="assigned_user"]')?.value : val(mode === 'location' ? 'bulk-destination' : 'bulk-project');
     const targetName = () => mode === 'user' ? form.querySelector('[name="assigned_user"]')?.selectedOptions?.[0]?.textContent?.trim() : selectedText(mode === 'location' ? 'bulk-destination' : 'bulk-project');
-    const sourceReady = () => (val('bulk-source-type') !== 'order' || val('bulk-source-order')?.trim()) && (val('bulk-source-type') !== 'supplier' || val('bulk-source-supplier')) && (mode !== 'location' || val('bulk-source-office'));
+    const sourceLocationReady = () => mode !== 'location' || val('bulk-source-office');
+    const browseSourceReady = () => (val('bulk-source-type') !== 'order' || val('bulk-source-order')?.trim()) && (val('bulk-source-type') !== 'supplier' || val('bulk-source-supplier'));
+    const sourceReady = () => sourceLocationReady() && (mode !== 'project' || browseSourceReady());
     function sourceParams() {
         return {source_type: val('bulk-source-type'), source_location_id: val('bulk-source-office'), order_number: val('bulk-source-order')?.trim(), supplier_id: val('bulk-source-supplier')};
     }
@@ -122,13 +124,22 @@
         });
         summary();
     }
+    const anyStock = {source_type: 'any', order_number: null, supplier_id: null};
+    function selectionSource(row) {
+        if (mode === 'project') return null;
+        if (row.kind === 'asset') return anyStock;
+        const {source_type, order_number, supplier_id} = sourceParams();
+        return {source_type, order_number: source_type === 'order' ? order_number : null, supplier_id: source_type === 'supplier' ? supplier_id : null};
+    }
     function add(row, quantity = 1) {
         const existing = items().find(item => key(item) === key(row));
         if (row.kind === 'asset' && existing) { feedback(copy.duplicate, true); return; }
+        const source = selectionSource(row);
+        if (existing && JSON.stringify(existing.source) !== JSON.stringify(source)) { feedback(copy.remove_before_changing_source, true); return; }
         const amount = (existing?.quantity || 0) + quantity;
         if (!Number.isInteger(quantity) || quantity < 1 || amount > row.remaining || amount > 500 || (!existing && items().length >= 200)) { feedback(copy.quantity_exceeded, true); return; }
         if (existing) existing.quantity = amount;
-        else items().push({...row, quantity});
+        else items().push({...row, quantity, source});
         feedback(copy.added_item.replace(':name', row.name)); changed(); renderQueue(); renderStock();
     }
     function renderStock() {
@@ -163,7 +174,7 @@
     }
     async function loadStock() {
         const current = ++generation;
-        if (!picker || !sourceReady()) { stock = []; renderStock(); if (picker) feedback(copy.choose_source, true); return; }
+        if (!picker || !sourceLocationReady() || !browseSourceReady()) { stock = []; renderStock(); if (picker) feedback(copy.choose_source); return; }
         feedback(copy.loading);
         try { const rows = await request({kind: picker, q: val('bulk-stock-search')}); if (current !== generation) return; stock = rows; renderStock(); feedback(null); }
         catch (error) { if (current === generation) { stock = []; renderStock(); feedback(error.message, true); } }
@@ -171,18 +182,17 @@
     async function scan() {
         if (busy || scanning || !val('bulk-scan')?.trim()) return;
         if (!sourceReady()) { feedback(copy.choose_source, true); return; }
-        const scanMode = mode, source = JSON.stringify(sourceParams());
+        const scanMode = mode, scanSource = () => mode === 'project' ? sourceParams() : {...sourceParams(), ...anyStock};
+        const filters = scanSource();
         const button = el('bulk-scan-add'); scanning = true; button.disabled = true;
         el('bulk-scan').setAttribute('aria-busy', 'true'); feedback(copy.scan_checking);
-        try { const rows = await request({scan: val('bulk-scan').trim()}); if (scanMode !== mode || source !== JSON.stringify(sourceParams())) return; add(rows[0]); el('bulk-scan').value = ''; }
+        try { const rows = await request({...filters, scan: val('bulk-scan').trim()}); if (scanMode !== mode || JSON.stringify(filters) !== JSON.stringify(scanSource())) return; add(rows[0]); el('bulk-scan').value = ''; }
         catch (error) { feedback(error.message, true); }
         finally { scanning = false; button.disabled = busy; el('bulk-scan').removeAttribute('aria-busy'); el('bulk-scan').focus(); }
     }
     function sourceUI() {
         el('bulk-order-wrap').hidden = val('bulk-source-type') !== 'order';
         el('bulk-supplier-wrap').hidden = val('bulk-source-type') !== 'supplier';
-        const sourceName = val('bulk-source-type') === 'order' ? val('bulk-source-order') || copy.sources.order : val('bulk-source-type') === 'supplier' ? (val('bulk-source-supplier') ? selectedText('bulk-source-supplier') : copy.sources.supplier) : copy.sources.any;
-        el('bulk-source-summary').textContent = sourceName + (val('bulk-source-office') ? ' · ' + selectedText('bulk-source-office') : '');
     }
     function switchMode(next) {
         if (busy || next === mode || !Object.hasOwn(states, next)) return;
@@ -192,7 +202,6 @@
         el('bulk-source-type').value = state.source; el('bulk-source-office').value = state.office || ''; el('bulk-source-order').value = state.order || ''; el('bulk-source-supplier').value = state.supplier || '';
         el('bulk-source-type').querySelector('[value="any"]').disabled = mode === 'project';
         el('bulk-source-office').required = mode === 'location';
-        el('bulk-stock-scope').open = mode !== 'user';
         el('bulk-recipient-type').value = mode;
         root.querySelectorAll('[data-target]').forEach(section => {
             const active = section.dataset.target === mode; section.hidden = !active;
@@ -212,9 +221,15 @@
         sourceUI(); if (picker) loadStock();
     }));
     el('bulk-stock-search').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(loadStock, 250); });
-    ['bulk-source-type', 'bulk-source-office', 'bulk-source-order', 'bulk-source-supplier'].forEach(id => el(id).addEventListener('change', () => { sourceUI(); changed(); if (items().length) feedback(copy.changed_source); if (picker) loadStock(); }));
+    function refreshSource(delay) {
+        sourceUI(); changed(); clearTimeout(timer); generation++;
+        stock = []; renderStock(); feedback(null);
+        if (picker) timer = setTimeout(loadStock, delay);
+    }
+    ['bulk-source-type', 'bulk-source-office', 'bulk-source-supplier'].forEach(id => el(id).addEventListener('change', () => refreshSource(0)));
+    el('bulk-source-order').addEventListener('input', () => refreshSource(250));
     el('bulk-scan-add').addEventListener('click', scan);
-    form.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.tagName === 'INPUT') { event.preventDefault(); if (event.target.id === 'bulk-scan') scan(); } });
+    form.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.tagName === 'INPUT') { event.preventDefault(); if (event.target.id === 'bulk-scan') scan(); if (event.target.id === 'bulk-source-order') refreshSource(0); } });
     form.addEventListener('input', event => { if (event.target.id !== 'bulk-reviewed') changed(); });
     form.addEventListener('change', event => { if (event.target.id !== 'bulk-reviewed') changed(); else summary(); });
     if (window.jQuery) window.jQuery(form).on('change', '[name="assigned_user"]', () => { changed(); assignments(); });
@@ -231,8 +246,8 @@
     });
     form.addEventListener('submit', async event => {
         event.preventDefault(); if (el('bulk-finalize').disabled || busy) return;
-        const payload = {...sourceParams(), mode, target_id: Number(targetId()), project_id: mode === 'user' ? val('bulk-allocation') : null,
-            items: items().map(row => ({kind: row.kind, id: row.id, quantity: row.quantity, status_id: row.status_id || null, condition: row.condition || null})),
+        const payload = {...sourceParams(), ...(!browseSourceReady() ? anyStock : {}), mode, target_id: Number(targetId()), project_id: mode === 'user' ? val('bulk-allocation') : null,
+            items: items().map(row => ({kind: row.kind, id: row.id, quantity: row.quantity, source: row.source, status_id: row.status_id || null, condition: row.condition || null})),
             status_id: mode === 'user' ? val('bulk-status') : null, condition: val('bulk-condition'), checkout_at: form.querySelector('[name="checkout_at"]')?.value || null,
             expected_checkin: mode === 'user' ? form.querySelector('[name="expected_checkin"]')?.value || null : null, note: form.querySelector('[name="note"]')?.value || null,
             reviewed: true, idempotency_key: form.querySelector('[name="idempotency_key"]').value};

@@ -9,7 +9,9 @@ use App\Models\Company;
 use App\Models\Location;
 use App\Models\Setting;
 use App\Models\Statuslabel;
+use App\Models\Supplier;
 use App\Models\User;
+use App\Support\ReceivingOrderDetails;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -21,10 +23,36 @@ class CreateReceivedAssetsAction
     {
         Gate::forUser($actor)->authorize('receive', Asset::class);
         $items = array_map(fn ($item) => ['asset_tag' => trim($item['asset_tag']), 'model_id' => (int) ($item['model_id'] ?? $data['model_id'] ?? 0)] + (isset($item['serial']) ? ['serial' => trim($item['serial'])] : []), $data['items']);
+        foreach ($data['items'] as $index => $item) {
+            if (isset($item['note']) && trim($item['note']) !== '') {
+                $items[$index]['note'] = trim($item['note']);
+            }
+            $details = $item['delivery'] ?? [];
+            if (($details['destination'] ?? null) === 'location') {
+                unset($details['custodian'], $details['personnel_number'], $details['confirmed']);
+            }
+            ksort($details);
+            $details = array_filter($details, fn ($value) => $value !== null && $value !== '' && $value !== false);
+            if ($details) {
+                $items[$index]['delivery'] = $details;
+            }
+        }
         $sorted = $items;
         usort($sorted, fn ($a, $b) => strcmp($a['asset_tag'], $b['asset_tag']));
         $settings = ['company_id' => (int) ($data['company_id'] ?? 0), 'location_id' => (int) ($data['location_id'] ?? 0),
             'status_id' => (int) $data['status_id'], 'order_number' => trim((string) ($data['order_number'] ?? '')), 'note' => trim((string) ($data['note'] ?? ''))];
+        $orderDetails = array_filter([
+            'supplier_id' => isset($data['supplier_id']) ? (int) $data['supplier_id'] : null,
+            'purchase_date' => $data['purchase_date'] ?? null,
+            'unit_price' => isset($data['unit_price']) ? (string) $data['unit_price'] : null,
+            'expected' => isset($data['expected']) ? (int) $data['expected'] : null,
+        ], fn ($value) => $value !== null && $value !== '');
+        if ($orderDetails) {
+            $settings['order_details'] = $orderDetails;
+        }
+        if (! empty($data['derive_order_details'])) {
+            $settings['derive_order_details'] = true;
+        }
         // Keep receipts from older clients replayable when no condition was recorded.
         if (($data['condition'] ?? 'not_recorded') !== 'not_recorded') {
             $settings['condition'] = $data['condition'];
@@ -33,17 +61,18 @@ class CreateReceivedAssetsAction
         $key = strtolower($data['request_key']);
         $twoScan = ($data['intake_mode'] ?? null) === 'two_scan';
         try {
-            return DB::transaction(function () use ($actor, $items, $settings, $hash, $key, $twoScan): array {
+            return DB::transaction(function () use ($actor, $items, $settings, $orderDetails, $hash, $key, $twoScan): array {
                 if ($batch = DB::table('asset_receipt_batches')->where('request_key', $key)->lockForUpdate()->first()) {
                     return self::replay($actor, $batch, $hash);
                 }
+                $location = $settings['location_id'] ? Location::findOrFail($settings['location_id']) : null;
                 if ($twoScan) {
                     $missing = [];
                     if (! isset($settings['condition'])) {
                         $missing['condition'] = trans('presentation.receive_choose_condition');
                     }
-                    if (! $settings['location_id']) {
-                        $missing['location_id'] = trans('general.select_location');
+                    if (! $location) {
+                        $missing['location_id'] = trans('intake.choose_receiving_office');
                     }
                     if ($missing) {
                         throw ValidationException::withMessages($missing);
@@ -53,7 +82,30 @@ class CreateReceivedAssetsAction
                 if (Setting::getSettings()->full_multiple_companies_support && ! $actor->hasAccess('superuser') && ! $company) {
                     throw ValidationException::withMessages(['company_id' => trans('intake.company_required')]);
                 }
-                $location = $settings['location_id'] ? Location::findOrFail($settings['location_id']) : null;
+                if (! empty($settings['derive_order_details'])) {
+                    $catalogue = collect(ReceivingOrderDetails::forNumber($settings['order_number'], $company?->id))->keyBy('model_id');
+                    $orderDetails = [];
+                    if ($catalogue->isNotEmpty()) {
+                        $modelIds = array_values(array_unique(array_column($items, 'model_id')));
+                        $selectedModel = count($modelIds) === 1 ? $catalogue->get($modelIds[0]) : null;
+                        if (! $selectedModel) {
+                            throw ValidationException::withMessages(['model_id' => trans('intake.choose_order_model_required')]);
+                        }
+                        $orderDetails = array_filter(array_intersect_key($selectedModel, array_flip([
+                            'supplier_id', 'purchase_date', 'unit_price', 'expected', 'currency',
+                        ])), fn ($value) => $value !== null);
+                    }
+                }
+                $roomDetails = $twoScan ? $location->receivingRoomDetails() + ['room_number' => $location->room_number] : [];
+                $supplier = isset($orderDetails['supplier_id']) ? Supplier::findOrFail($orderDetails['supplier_id']) : null;
+                $receiptOrderDetails = $orderDetails;
+                unset($receiptOrderDetails['supplier_id']);
+                if ($supplier) {
+                    $receiptOrderDetails['supplier'] = $supplier->name;
+                }
+                if (isset($receiptOrderDetails['unit_price'])) {
+                    $receiptOrderDetails['currency'] ??= Setting::getSettings()->default_currency;
+                }
                 $status = Statuslabel::whereKey($settings['status_id'])->where('archived', 0)->firstOrFail();
                 if ($twoScan && in_array(0, array_column($items, 'model_id'), true)) {
                     $unclassified = self::unclassifiedModel($actor);
@@ -106,7 +158,10 @@ class CreateReceivedAssetsAction
                     $asset->location_id = $location?->id;
                     $asset->rtd_location_id = $location?->id;
                     $asset->order_number = $settings['order_number'] ?: null;
-                    $asset->notes = $settings['note'] ?: null;
+                    $asset->purchase_date = $orderDetails['purchase_date'] ?? null;
+                    $asset->purchase_cost = $orderDetails['unit_price'] ?? null;
+                    $asset->supplier_id = $supplier?->id;
+                    $asset->notes = $item['note'] ?? ($settings['note'] ?: null);
                     $asset->created_by = $actor->id;
                     $asset->model()->associate($models[$item['model_id']]);
                     $asset->setRules(array_merge($asset->getRules(), $asset->customFieldValidationRules()));
@@ -117,13 +172,21 @@ class CreateReceivedAssetsAction
                         }
                         throw ValidationException::withMessages($messages);
                     }
+                    $receiptDetails = $roomDetails + ($item['delivery'] ?? []) + $receiptOrderDetails;
+                    if ($twoScan) {
+                        // The room and its official are authoritative for the receipt.
+                        $receiptDetails['department'] = $roomDetails['department'] ?? null;
+                        $receiptDetails['responsible_employee_number'] = $roomDetails['responsible_employee_number'] ?? null;
+                        $receiptDetails = array_filter($receiptDetails, fn ($value) => $value !== null);
+                    }
                     DB::table('asset_receipts')->insert([
                         'batch_id' => $batchId, 'asset_id' => $asset->id, 'received_by' => $actor->id,
-                        'serial' => $item['serial'] ?? '', 'previous_tag' => '', 'asset_tag' => $asset->asset_tag, 'condition' => $settings['condition'] ?? 'not_recorded',
-                        'note' => $settings['note'] ?: null, 'model_name' => $models[$item['model_id']]->name,
+                        'serial' => $item['serial'] ?? '', 'previous_tag' => '', 'asset_tag' => $asset->asset_tag, 'condition' => $item['delivery']['condition'] ?? $settings['condition'] ?? 'not_recorded',
+                        'note' => $asset->notes, 'model_name' => $models[$item['model_id']]->name,
                         'status_id' => $status->id, 'status_name' => $status->name, 'location_id' => $location?->id,
                         'location_name' => $location?->name, 'order_number' => $settings['order_number'] ?: null,
                         'created_at' => $time, 'updated_at' => $time,
+                        ...($receiptDetails ? ['delivery_details' => json_encode($receiptDetails, JSON_THROW_ON_ERROR)] : []),
                     ]);
                     $asset->logCreate(trans('intake.audit_note', ['batch' => 'RCV-'.str_pad((string) $batchId, 6, '0', STR_PAD_LEFT)]));
                 }

@@ -1,0 +1,40 @@
+.session-timeout {
+    color-scheme: light;
+    width: min(420px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    margin: auto;
+    padding: 26px;
+    border: 1px solid #e5e2d9;
+    border-radius: 18px;
+    background: #fff;
+    color: #292c29;
+    box-shadow: 0 20px 64px rgb(28 31 26 / 22%);
+}
+.session-timeout::backdrop { background: rgb(28 31 26 / 46%); }
+.session-timeout h2, .session-expired-message h2 { margin: 0 0 8px; font-size: 21px; font-weight: 700; line-height: 1.25; }
+.session-timeout p, .session-expired-message p { margin: 0; line-height: 1.55; }
+.session-timeout #session-timeout-description { color: #595850; }
+.session-expired-message p { color: var(--ui-muted, var(--muted, #595850)); }
+.session-timeout-countdown {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 20px 0;
+    padding: 11px 16px;
+    border-radius: 10px;
+    background: #f6f3ec;
+    font-weight: 600;
+}
+#session-timeout-timer { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.session-timeout .session-timeout-continue { width: 100%; min-height: 44px; }
+.session-timeout .session-timeout-error { margin-bottom: 12px; color: #292c29; }
+.session-expired-message {
+    margin: 0 0 18px;
+    padding: 15px 18px;
+    border: 1px solid var(--line, #e5e2d9);
+    border-inline-start: 3px solid var(--stats-sand-800, #966533);
+    border-radius: 10px;
+    background: #f7f4ee;
+}
+.stats-sa-welcome .session-microsoft-sign-in { width: fit-content; max-width: 100%; text-decoration: none; }

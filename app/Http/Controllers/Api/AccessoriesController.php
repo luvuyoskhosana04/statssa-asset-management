@@ -121,6 +121,7 @@ class AccessoriesController extends Controller
             $accessories->where('accessories.default_supplier_id', '=', $request->input('supplier_id'));
         }
 
+        \App\Support\OfficeFilter::apply($accessories, 'accessories.location_id');
         if ($request->filled('location_id')) {
             $accessories->where('accessories.location_id', '=', $request->input('location_id'));
         }
@@ -450,6 +451,7 @@ class AccessoriesController extends Controller
                     'created_at' => Carbon::now(),
                     'assigned_to' => $target->id,
                     'assigned_type' => $target::class,
+                    'expected_checkin' => $request->date('expected_checkin'),
                     'note' => $request->input('note'),
                 ]);
 

@@ -12,6 +12,7 @@ use App\Http\Middleware\CheckUserIsActivated;
 use App\Http\Middleware\EncryptCookies;
 use App\Http\Middleware\EnforceApiTwoFactorEnrollment;
 use App\Http\Middleware\EnforceApiUserAgent;
+use App\Http\Middleware\ExpireIdleSession;
 use App\Http\Middleware\IssueFreshApiTokenIfTwoFactorComplete;
 use App\Http\Middleware\LogAuthedUserHeader;
 use App\Http\Middleware\NoSessionStore;
@@ -77,6 +78,7 @@ class Kernel extends HttpKernel
             CheckLocale::class,
             CheckUserIsActivated::class,
             CheckForTwoFactor::class,
+            ExpireIdleSession::class,
             IssueFreshApiTokenIfTwoFactorComplete::class,
             CheckColorSettings::class,
             AuthenticateSession::class,

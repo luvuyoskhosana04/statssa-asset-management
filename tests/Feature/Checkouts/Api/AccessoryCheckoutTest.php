@@ -73,6 +73,7 @@ class AccessoryCheckoutTest extends TestCase implements TestsPermissionsRequirem
             ->postJson(route('api.accessories.checkout', $accessory), [
                 'assigned_user' => $user->id,
                 'checkout_to_type' => 'user',
+                'expected_checkin' => '2026-12-11T10:30',
             ])
             ->assertOk()
             ->assertStatusMessageIs('success')
@@ -81,6 +82,10 @@ class AccessoryCheckoutTest extends TestCase implements TestsPermissionsRequirem
             ->json();
 
         $this->assertTrue($accessory->checkouts()->where('assigned_type', User::class)->where('assigned_to', $user->id)->count() > 0);
+        $this->assertDatabaseHas('accessories_checkout', [
+            'accessory_id' => $accessory->id,
+            'expected_checkin' => '2026-12-11 10:30:00',
+        ]);
 
         $this->assertEquals(
             1,

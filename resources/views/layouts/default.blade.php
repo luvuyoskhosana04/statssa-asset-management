@@ -46,9 +46,9 @@
     @endif
 
 
-        <link rel="stylesheet" href="{{ asset('css/interface-refresh.css') }}?v=93">
+        <link rel="stylesheet" href="{{ asset('css/interface-refresh.css') }}?v=111">
         <link rel="stylesheet" href="{{ asset('css/icon-states.css') }}?v=3">
-        <link rel="stylesheet" href="{{ asset('css/stats-sa-theme.css') }}?v=100">
+        <link rel="stylesheet" href="{{ asset('css/stats-sa-theme.css') }}?v=104">
 
     <script nonce="{{ csrf_token() }}">
         window.snipeit = {
@@ -126,6 +126,7 @@
                                 </li>
                             @endcan
 
+                            @include('partials.header-office-filter')
                             @include('partials.header-quick-actions')
 
                             @can('admin')
@@ -767,6 +768,10 @@
 
         <!-- end main container -->
 
+        @auth
+            @include('auth.partials.session-timeout')
+        @endauth
+
         <div class="modal modal-danger fade" id="dataConfirmModal" tabindex="-1" role="dialog" aria-labelledby="dataConfirmModalLabel" aria-hidden="true">
             <div class="modal-dialog">
                 <div class="modal-content">
@@ -1256,13 +1261,13 @@
             window.SnipePresentation.restored_form_input = @json(session()->has('_old_input'));
             window.SnipeTableViews = @json(\App\Presenters\Presenter::tableViews());
         </script>
-        <script defer src="{{ asset('js/interface-presentation.js') }}?v=44" nonce="{{ csrf_token() }}"></script>
+        <script defer src="{{ asset('js/interface-presentation.js') }}?v=48" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/table-column-filters.js') }}?v=7" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/table-pagination.js') }}?v=1" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/interface-motion.js') }}?v=10" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/form-stepper.js') }}?v=19" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/vendor/lottie-light-5.13.0.min.js') }}" nonce="{{ csrf_token() }}"></script>
-        <script defer src="{{ asset('js/search-disclosures.js') }}?v=2" nonce="{{ csrf_token() }}"></script>
+        <script defer src="{{ asset('js/search-disclosures.js') }}?v=3" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/form-field-experience.js') }}?v=14" data-success-animation="{{ asset('animations/validation-success.json') }}" nonce="{{ csrf_token() }}"></script>
         @if (request()->routeIs('settings.*') && ! request()->routeIs('settings.index', 'settings.ldap.wizard'))
             <script defer src="{{ asset('js/settings-tabs.js') }}?v=1" nonce="{{ csrf_token() }}"></script>

@@ -6,6 +6,7 @@ use App\Models\Accessory;
 use App\Models\Asset;
 use App\Models\Location;
 use App\Models\Project;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -44,6 +45,61 @@ class BulkCheckoutSessionTest extends TestCase
         $this->actingAs(User::factory()->superuser()->create())->get(route('hardware.bulkcheckout.show'))->assertOk()->assertSee('bulk-session', false);
         $this->getJson(route('hardware.bulkcheckout.catalog', ['scan' => $asset->asset_tag]))->assertOk()->assertJsonPath('payload.rows.0.id', $asset->id);
         $this->getJson(route('hardware.bulkcheckout.catalog', ['scan' => $asset->asset_tag, 'source_type' => 'order', 'order_number' => 'WRONG']))->assertOk()->assertJsonPath('status', 'error');
+    }
+
+    public function test_pickers_filter_both_item_types_by_order_or_supplier(): void
+    {
+        $supplier = Supplier::factory()->create();
+        $asset = Asset::factory()->create(['order_number' => 'PICK-001', 'supplier_id' => $supplier->id]);
+        $accessory = Accessory::factory()->create(['qty' => 5]);
+        $accessory->orderItems()->firstOrFail()->order->update(['order_number' => 'PICK-001', 'supplier_id' => $supplier->id]);
+        Asset::factory()->create();
+        Accessory::factory()->create();
+        $this->actingAs(User::factory()->superuser()->create());
+
+        foreach (['asset' => $asset, 'accessory' => $accessory] as $kind => $item) {
+            foreach ([
+                ['source_type' => 'order', 'order_number' => 'PICK-001'],
+                ['source_type' => 'supplier', 'supplier_id' => $supplier->id],
+            ] as $filter) {
+                $this->getJson(route('hardware.bulkcheckout.catalog', $filter + ['kind' => $kind]))
+                    ->assertOk()->assertJsonCount(1, 'payload.rows')->assertJsonPath('payload.rows.0.id', $item->id);
+            }
+            $this->getJson(route('hardware.bulkcheckout.catalog', ['kind' => $kind, 'source_type' => 'any']))
+                ->assertOk()->assertJsonCount(2, 'payload.rows');
+        }
+    }
+
+    public function test_selected_accessory_keeps_its_order_when_the_picker_source_changes(): void
+    {
+        $accessory = Accessory::factory()->create(['qty' => 5]);
+        $accessory->orderItems()->firstOrFail()->order->update(['order_number' => 'FIRST-ORDER']);
+        $asset = Asset::factory()->create();
+        $payload = $this->batchPayload([
+            ['kind' => 'asset', 'id' => $asset->id, 'quantity' => 1, 'source' => ['source_type' => 'any']],
+            ['kind' => 'accessory', 'id' => $accessory->id, 'quantity' => 2, 'source' => ['source_type' => 'order', 'order_number' => 'FIRST-ORDER']],
+        ], ['source_type' => 'order', 'order_number' => 'OTHER-ORDER']);
+
+        $this->actingAs(User::factory()->superuser()->create())->postJson(route('hardware.bulkcheckout.session'), $payload)
+            ->assertOk()->assertJsonPath('status', 'success');
+        $this->assertSame(3, $accessory->fresh()->numRemaining());
+    }
+
+    public function test_applied_office_filters_stock_including_child_rooms(): void
+    {
+        $office = Location::factory()->create(['location_kind' => 'head_office']);
+        $room = Location::factory()->create(['parent_id' => $office->id, 'location_kind' => 'room']);
+        $asset = Asset::factory()->create(['location_id' => $room->id]);
+        Asset::factory()->create(['location_id' => Location::factory()->create()->id]);
+        $this->actingAs(User::factory()->superuser()->create());
+        $catalog = route('hardware.bulkcheckout.catalog', ['kind' => 'asset']);
+
+        $this->post(route('office-filter.update'), ['office' => (string) $office->id, 'return_to' => '/hardware/bulkcheckout'])
+            ->assertRedirect('/hardware/bulkcheckout');
+        $this->getJson($catalog)->assertOk()->assertJsonCount(1, 'payload.rows')->assertJsonPath('payload.rows.0.id', $asset->id);
+        $this->post(route('office-filter.update'), ['office' => 'all', 'return_to' => '/hardware/bulkcheckout'])
+            ->assertRedirect('/hardware/bulkcheckout');
+        $this->getJson($catalog)->assertOk()->assertJsonCount(2, 'payload.rows');
     }
 
     public function test_mixed_user_batch_and_identical_retry_only_allocate_once(): void

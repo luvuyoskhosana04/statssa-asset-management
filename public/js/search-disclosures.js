@@ -70,7 +70,7 @@
         });
         input.addEventListener('input', sync); input.addEventListener('change', sync);
         records.set(input, {sync: sync}); entries.push({root: root, close: function (target) { if (open && !root.contains(target)) setOpen(false); }});
-        setOpen(!!input.value.trim(), false);
+        setOpen(!root.hasAttribute('data-search-start-collapsed') && !!input.value.trim(), false);
     }
     function scan() {
         queued = false;

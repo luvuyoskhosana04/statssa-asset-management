@@ -123,6 +123,7 @@ class AccessoryCheckoutController extends Controller
                     'created_at' => Carbon::now(),
                     'assigned_to' => $target->id,
                     'assigned_type' => $target::class,
+                    'expected_checkin' => $request->date('expected_checkin'),
                     'note' => $request->input('note'),
                 ]);
 

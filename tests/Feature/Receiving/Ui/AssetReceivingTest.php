@@ -31,7 +31,7 @@ class AssetReceivingTest extends TestCase
     public function test_page_renders(): void
     {
         $this->actingAs(User::factory()->viewAssets()->editAssets()->create())
-            ->get(route('hardware.receive.index'))->assertOk()->assertSee('Scan to Receive')->assertSee('Receipt history');
+            ->get(route('hardware.receive.index'))->assertOk()->assertSee('Asset Receipts')->assertSee('Receipt history')->assertSee('Search receipts');
     }
 
     public function test_requires_permission(): void

@@ -565,7 +565,7 @@ return [
     'set_users_field_to_null' => 'Delete :field values for this user|Delete :field values for all :user_count users ',
     'na_no_purchase_date' => 'N/A - No purchase date provided',
     'assets_by_category' => 'Assets by Category',
-    'assets_by_status' => 'Assets by Status',
+    'assets_by_status' => 'Assets by status',
     'assets_by_status_type' => 'Assets by Status Type',
     'activity_overview' => 'Activity Overview',
     'checkouts_checkins' => 'Checkouts & Check-ins',

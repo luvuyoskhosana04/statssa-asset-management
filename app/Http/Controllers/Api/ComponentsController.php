@@ -73,6 +73,7 @@ class ComponentsController extends Controller
         $components = Component::select('components.*')
             ->with('company', 'location', 'category', 'defaultSupplier', 'adminuser', 'manufacturer', 'orderItems.order.supplier')
             ->withSum('unconstrainedAssets as sum_unconstrained_assets', 'components_assets.assigned_qty');
+        \App\Support\OfficeFilter::apply($components, 'components.location_id');
 
         $filter = [];
 
@@ -406,6 +407,7 @@ class ComponentsController extends Controller
         $validator = Validator::make($request->all(), [
             'assigned_to' => 'required|exists:assets,id',
             'assigned_qty' => 'required|numeric|min:1|digits_between:1,'.$component->numRemaining(),
+            'expected_checkin' => 'nullable|date_format:Y-m-d\TH:i',
         ]);
 
         if ($validator->fails()) {
@@ -462,6 +464,7 @@ class ComponentsController extends Controller
                         'component_id' => $component->id,
                         'created_at' => Carbon::now(),
                         'assigned_qty' => $request->input('assigned_qty', 1),
+                        'expected_checkin' => $request->date('expected_checkin'),
                         'created_by' => auth()->id(),
                         'asset_id' => $request->input('assigned_to'),
                         'note' => $request->input('note'),

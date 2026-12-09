@@ -60,9 +60,15 @@ class CommitBulkCheckoutAction
             }
             $assets = Asset::whereIn('id', $selected->where('kind', 'asset')->pluck('id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $accessories = Accessory::whereIn('id', $selected->where('kind', 'accessory')->pluck('id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $available = collect(BuildBulkCheckoutInventoryAction::run($actor, array_merge($input, [
-                'asset_ids' => $assets->keys()->all(), 'accessory_ids' => $accessories->keys()->all(),
-            ])))->keyBy(fn ($row) => $row['kind'].':'.$row['id']);
+            $available = $selected->groupBy(fn ($row) => $mode !== 'project' && ! empty($row['source']) ? json_encode($row['source']) : '')
+                ->flatMap(function ($rows, $source) use ($actor, $input) {
+                    $filters = $source === '' ? [] : json_decode($source, true);
+
+                    return BuildBulkCheckoutInventoryAction::run($actor, array_replace($input, $filters, [
+                        'asset_ids' => $rows->where('kind', 'asset')->pluck('id')->all(),
+                        'accessory_ids' => $rows->where('kind', 'accessory')->pluck('id')->all(),
+                    ]));
+                })->keyBy(fn ($row) => $row['kind'].':'.$row['id']);
             foreach ($selected as $row) {
                 $item = $row['kind'] === 'asset' ? $assets->get($row['id']) : $accessories->get($row['id']);
                 $stock = $available->get($row['kind'].':'.$row['id']);
@@ -140,7 +146,7 @@ class CommitBulkCheckoutAction
                     $snapshot['status'] = $item->status?->name;
                 } else {
                     for ($unit = 0; $unit < $row['quantity']; $unit++) {
-                        $checkout = new AccessoryCheckout(['accessory_id' => $item->id, 'assigned_to' => $target->id, 'assigned_type' => $class, 'note' => $note]);
+                        $checkout = new AccessoryCheckout(['accessory_id' => $item->id, 'assigned_to' => $target->id, 'assigned_type' => $class, 'note' => $note, 'expected_checkin' => $mode === 'user' ? ($input['expected_checkin'] ?? null) : null]);
                         $checkout->created_by = $actor->id;
                         $checkout->saveOrFail();
                         $snapshot['checkout_ids'][] = $checkout->id;

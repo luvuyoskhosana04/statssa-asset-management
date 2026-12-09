@@ -43,6 +43,7 @@ class Location extends SnipeModel
         'zip' => 'max:10|nullable',
         'manager_id' => 'exists:users,id|nullable',
         'location_kind' => 'nullable|in:head_office,provincial,district,room',
+        'room_number' => 'nullable|string|max:64',
         'parent_id' => 'nullable|exists:locations,id|non_circular:locations,id|parent_matches_location_company',
         'company_id' => 'integer|nullable|exists:companies,id|fmcs_company',
     ];
@@ -71,6 +72,7 @@ class Location extends SnipeModel
         'name',
         'parent_id',
         'location_kind',
+        'room_number',
         'address',
         'address2',
         'city',
@@ -314,6 +316,29 @@ class Location extends SnipeModel
     public function manager()
     {
         return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    public function isNumberedRoom(): bool
+    {
+        return $this->location_kind === 'room' && filled($this->room_number) && $this->parent_id !== null;
+    }
+
+    public function receivingRoomDetails(): array
+    {
+        $location = $this;
+        $visited = [];
+        while ($location && ! isset($visited[$location->id])) {
+            $visited[$location->id] = true;
+            if ($manager = $location->manager) {
+                return [
+                    'department' => $manager->department?->name,
+                    'responsible_employee_number' => $manager->employee_num,
+                ];
+            }
+            $location = $location->parent;
+        }
+
+        return [];
     }
 
     /**

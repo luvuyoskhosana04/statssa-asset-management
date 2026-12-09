@@ -80,6 +80,7 @@ class LocationsController extends Controller
         $location->name = $request->input('name');
         $location->parent_id = $request->input('parent_id', null);
         $location->location_kind = $request->input('location_kind', $location->location_kind);
+        $location->room_number = $request->input('room_number');
         $location->currency = $request->input('currency', '$');
         $location->address = $request->input('address');
         $location->address2 = $request->input('address2');
@@ -173,6 +174,7 @@ class LocationsController extends Controller
         $location->name = $request->input('name');
         $location->parent_id = $request->input('parent_id', null);
         $location->location_kind = $request->input('location_kind', $location->location_kind);
+        $location->room_number = $request->input('room_number', $location->room_number);
         $location->currency = $request->input('currency', '$');
         $location->address = $request->input('address');
         $location->address2 = $request->input('address2');

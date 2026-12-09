@@ -77,6 +77,11 @@ class DashboardAssetFilters
 
     public static function apply(Builder $assets, Request $request): void
     {
+        $inventory = $request->query('dashboard_inventory');
+        if (is_string($inventory)) {
+            DashboardInventoryStatus::filter($assets, $inventory);
+        }
+
         $group = $request->query('chart_group');
         $value = $request->query('chart_value');
         $currency = $request->query('chart_currency');

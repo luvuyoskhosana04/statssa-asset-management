@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CheckIntakeBarcodeRequest;
 use App\Http\Requests\CreateReceivedAssetsRequest;
 use App\Http\Requests\LookupReceivingAssetRequest;
+use App\Http\Requests\LookupReceivingOrderRequest;
 use App\Http\Requests\ReceiptHistoryRequest;
 use App\Http\Requests\ReceiveAssetRequest;
 use App\Http\Requests\SaveReceivingBatchRequest;
@@ -17,11 +18,18 @@ use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\Company;
 use App\Models\Location;
+use App\Models\Setting;
 use App\Models\Statuslabel;
+use App\Support\OfficeFilter;
+use App\Support\ReceivingOrderDetails;
+use App\Support\ReceivingSample;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,7 +55,40 @@ class AssetReceivingController extends Controller
     public function index(ReceiptHistoryRequest $request): View
     {
         $search = trim((string) $request->validated('q', ''));
+        $filters = $request->safe()->only(['from', 'to', 'location']);
+        if (! empty($filters['from']) && ! empty($filters['to']) && $filters['from'] > $filters['to']) {
+            [$filters['from'], $filters['to']] = [$filters['to'], $filters['from']];
+        }
+        if ($request->boolean('sample')) {
+            $receipts = collect($request->session()->get('receiving_sample') ?: [])
+                ->concat(ReceivingSample::receipts())->map(fn ($receipt) => (object) $receipt);
+            $locations = $receipts->pluck('location_name')->unique()->sort();
+            $sampleReceipt = $receipts->firstWhere('reference', $request->validated('receipt'));
+            $matches = $receipts->filter(function ($receipt) use ($search, $filters) {
+                $date = substr($receipt->created_at, 0, 10);
+
+                return (empty($filters['location']) || $receipt->location_name === $filters['location'])
+                    && (empty($filters['from']) || $date >= $filters['from'])
+                    && (empty($filters['to']) || $date <= $filters['to'])
+                    && ($search === '' || Str::contains(implode(' ', [$receipt->reference, $receipt->receiver_name, ...$receipt->asset_tags]), $search, true));
+            });
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $batches = new LengthAwarePaginator($matches->forPage($page, 20), $matches->count(), 20, $page, ['path' => $request->url()]);
+
+            return view('hardware.receive-tag-sample', compact('batches', 'search', 'filters', 'locations', 'sampleReceipt'));
+        }
+
         $query = $this->visibleReceipts();
+        $locations = (clone $query)->whereNotNull('rb.location_name')->distinct()->orderBy('rb.location_name')->pluck('rb.location_name');
+        if (! empty($filters['from'])) {
+            $query->where('rb.created_at', '>=', $filters['from'].' 00:00:00');
+        }
+        if (! empty($filters['to'])) {
+            $query->where('rb.created_at', '<', Carbon::parse($filters['to'])->addDay()->toDateString().' 00:00:00');
+        }
+        if (! empty($filters['location'])) {
+            $query->where('rb.location_name', $filters['location']);
+        }
         if ($search !== '') {
             $matches = $this->visibleReceipts()->where(function ($q) use ($search) {
                 foreach (['ri.serial', 'ri.asset_tag', 'ri.previous_tag', 'ri.model_name', 'ri.order_number', 'rb.receiver_name'] as $column) {
@@ -60,34 +101,114 @@ class AssetReceivingController extends Controller
             $query->whereIn('rb.id', $matches);
         }
         $columns = ['rb.id', 'rb.receiver_name', 'rb.received_by', 'rb.created_at', 'rb.status_name', 'rb.location_name'];
+        $configuredSize = (int) Setting::getSettings()->per_page;
+        $defaultSize = $configuredSize > 0 ? $configuredSize : 20;
+        $maxResults = (int) config('app.max_results');
+        $pageSizes = collect([10, 20, 30, 50, 100, 150, 200, $defaultSize])
+            ->when($maxResults > 200, fn ($sizes) => $sizes->push(500))
+            ->when($maxResults > 500, fn ($sizes) => $sizes->push($maxResults))
+            ->unique()->sort()->values();
+        $requestedSize = (int) $request->validated('per_page', $defaultSize);
+        $pageSize = $pageSizes->containsStrict($requestedSize) ? $requestedSize : $defaultSize;
         $batches = $query->select($columns)->selectRaw('COUNT(ri.id) AS item_count')->groupBy($columns)
-            ->orderByDesc('rb.created_at')->orderByDesc('rb.id')->paginate(20)->withQueryString();
+            ->orderByDesc('rb.created_at')->orderByDesc('rb.id')->paginate($pageSize)
+            ->appends(['q' => $search, 'per_page' => $pageSize] + $filters);
 
-        $drafts = DB::table('asset_receiving_drafts')->where('user_id', auth()->id())->orderByDesc('updated_at')->paginate(20, ['*'], 'draft_page')->withQueryString();
-        $tab = $request->input('tab') === 'drafts' ? 'drafts' : 'history';
-
-        return view('hardware.receive-tag', compact('batches', 'search', 'drafts', 'tab'));
+        return view('hardware.receive-tag', compact('batches', 'search', 'filters', 'locations', 'pageSizes'));
     }
 
-    public function create(?string $draft = null): View
+    public function finishSample(Request $request): JsonResponse
+    {
+        $this->authorize('receive', Asset::class);
+        $this->authorize('view', Asset::class);
+        $receipt = $request->validate([
+            'location' => ['required', 'in:head,durban'],
+            'asset_tags' => ['required', 'array', 'list', 'min:2', 'max:202'],
+            'asset_tags.*' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
+        ]);
+        $request->session()->put('receiving_sample', [[
+            'reference' => 'RCV-20261130-004',
+            'created_at' => Carbon::parse('2026-11-30 14:31:00')->addMinutes(2 * (count($receipt['asset_tags']) - 1))->toDateTimeString(),
+            'receiver_name' => 'Admin User',
+            'item_count' => count($receipt['asset_tags']),
+            'location_name' => $receipt['location'] === 'head' ? 'Head Office' : 'Durban Office',
+            'asset_tags' => $receipt['asset_tags'],
+        ]]);
+
+        return response()->json(Helper::formatStandardApiResponse('success', ['history_url' => route('hardware.receive.index', ['sample' => 1])]));
+    }
+
+    public function create(Request $request, ?string $draft = null): View
     {
         $this->authorize('receive', Asset::class);
         $this->authorize('view', Asset::class);
 
+        if (! $draft && ($request->boolean('sample') || $request->query('layout') === 'scan')) {
+            $sample = $request->boolean('sample');
+            $activeOffice = $sample ? null : OfficeFilter::selected($request);
+            $offices = $sample
+                ? collect([(object) ['id' => 'head', 'name' => 'Head Office'], (object) ['id' => 'durban', 'name' => 'Durban Office']])
+                : ($activeOffice ? collect([$activeOffice]) : OfficeFilter::offices($request));
+            $models = $sample
+                ? collect([(object) ['id' => 'latitude', 'name' => 'Dell Latitude 7450']])
+                : AssetModel::whereHas('category', fn ($q) => $q->where('category_type', 'asset'))->orderBy('name')->get(['id', 'name']);
+            $defaultOffice = $sample ? 'head' : ($activeOffice ?? OfficeFilter::myOffice($request))?->id;
+            $defaultStatus = $sample ? null : Statuslabel::where('archived', 0)->where('name', 'Available')->latest('id')->value('id');
+            $conditions = collect(CreateReceivedAssetsRequest::CONDITIONS)->mapWithKeys(
+                fn ($condition) => [$condition => trans($condition === 'fair' ? 'intake.condition_fair' : 'presentation.receive_condition_'.$condition)]
+            );
+
+            return view('hardware.receive-scan', compact('sample', 'offices', 'models', 'defaultOffice', 'defaultStatus', 'conditions'));
+        }
+
         $savedDraft = $draft ? DB::table('asset_receiving_drafts')->where('id', $draft)->where('user_id', auth()->id())->first() : null;
         abort_if($draft && ! $savedDraft, 404);
 
+        $outcomeLabels = [
+            'Available' => 'intake.outcome_available',
+            'Pending' => 'intake.outcome_pending',
+            'Assigned / In Use' => 'intake.outcome_assigned',
+        ];
+        $statusIds = Statuslabel::where('archived', 0)->whereIn('name', array_keys($outcomeLabels))
+            ->orderByDesc('id')->pluck('id', 'name')->map(fn ($id) => (int) $id);
+        $outcomes = collect($outcomeLabels)->mapWithKeys(
+            fn ($label, $name) => $statusIds->has($name) ? [$statusIds[$name] => trans($label)] : []
+        );
+        $activeOffice = OfficeFilter::selected($request);
+        $defaultOffice = $activeOffice ?? OfficeFilter::myOffice($request);
+        $offices = $activeOffice ? collect([$activeOffice]) : OfficeFilter::offices($request);
+        $officeDetails = Location::whereKey($offices->pluck('id'))->with(['manager.department', 'parent.manager.department'])
+            ->get()->mapWithKeys(fn (Location $office) => [$office->id => $office->receivingRoomDetails()]);
+        $draftData = $savedDraft ? json_decode($savedDraft->payload, true) : null;
+        if (! empty($draftData['location_id'])) {
+            $draftOffice = collect(OfficeFilter::officeAncestors($request, (int) $draftData['location_id']))
+                ->first(fn (Location $office) => $offices->contains('id', $office->id));
+            $draftData['location_id'] = $draftOffice?->id;
+        }
+
         return view('hardware.receive-batch-create', [
-            'savedDraft' => $savedDraft ? json_decode($savedDraft->payload, true) : null,
+            'savedDraft' => $draftData,
             'models' => AssetModel::whereHas('category', fn ($q) => $q->where('category_type', 'asset'))->orderBy('name')->get(['id', 'name', 'model_number']),
             'companies' => Company::orderBy('name')->get(['id', 'name']),
-            'statuses' => Statuslabel::where('archived', 0)->orderBy('name')->get(),
-            'locations' => Location::orderBy('name')->get(['id', 'name']),
+            'outcomes' => $outcomes,
+            'offices' => $offices,
+            'defaultOffice' => $defaultOffice,
+            'officeDetails' => $officeDetails,
             'orderNumbers' => Asset::whereNotNull('order_number')->where('order_number', '!=', '')
                 ->distinct()->orderBy('order_number')->limit(100)->pluck('order_number'),
-            'conditions' => ReceiveAssetRequest::CONDITIONS,
-            'defaultStatus' => Statuslabel::where('deployable', 1)->where('pending', 0)->where('archived', 0)->orderBy('id')->value('id'),
+            'conditions' => CreateReceivedAssetsRequest::CONDITIONS,
+            'conditionLabels' => collect(CreateReceivedAssetsRequest::supportedConditions())->mapWithKeys(
+                fn ($condition) => [$condition => trans($condition === 'fair' ? 'intake.condition_fair' : 'presentation.receive_condition_'.$condition)]
+            ),
+            'defaultStatus' => $statusIds->get('Available'),
         ]);
+    }
+
+    public function orderDetails(LookupReceivingOrderRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+
+        return response()->json(ReceivingOrderDetails::forNumber(trim($data['order_number']), isset($data['company_id']) ? (int) $data['company_id'] : null));
     }
 
     public function saveDraft(SaveReceivingDraftRequest $request): JsonResponse
@@ -99,9 +220,13 @@ class AssetReceivingController extends Controller
         $version = (int) ($data['version'] ?? 1);
         $payload = ['version' => $version, 'request_key' => $id, 'company_id' => $data['company_id'] ?? '', 'items' => array_map(fn ($item) => array_merge(
             ['asset_tag' => $item['asset_tag'] ?? '', 'model_id' => $item['model_id'] ?? null],
-            $version === 2 ? ['id' => $item['id'] ?? (string) \Illuminate\Support\Str::uuid(), 'serial' => $item['serial'] ?? '', 'stage' => $item['stage'] ?? 'pending'] : []
+            $version === 2 ? ['id' => $item['id'] ?? (string) \Illuminate\Support\Str::uuid(), 'serial' => $item['serial'] ?? '', 'stage' => $item['stage'] ?? 'pending'] : [],
+            isset($item['delivery']) ? ['delivery' => $item['delivery']] : []
         ), $data['items'])];
-        $payload += array_intersect_key($data, array_flip(['status_id', 'location_id', 'order_number', 'condition']));
+        $payload += array_intersect_key($data, array_flip([
+            'status_id', 'location_id', 'order_number', 'condition', 'expected', 'delivery',
+            'model_id', 'supplier_id', 'purchase_date', 'unit_price',
+        ]));
         DB::table('asset_receiving_drafts')->updateOrInsert(['id' => $id, 'user_id' => $request->user()->id], [
             'payload' => json_encode($payload, JSON_THROW_ON_ERROR), 'item_count' => count($data['items']), 'updated_at' => now(),
         ]);

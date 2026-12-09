@@ -11,7 +11,7 @@
     $selectId = Illuminate\Support\Str::camel($name) . 'Select';
 @endphp
 
-<div id="{{ $formId }}" style="min-width:400px" class="hidden-print">
+<div id="{{ $formId }}" style="min-width:400px" class="hidden-print" data-table-bulk-actions>
     <form
             method="POST"
             action="{{ $action_route }}"

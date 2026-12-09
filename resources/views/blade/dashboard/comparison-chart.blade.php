@@ -4,7 +4,6 @@
         'statuses' => ['status', 'chart_view_active'],
         'categories' => ['category', 'chart_view_active_category'],
         'locations' => ['location', 'chart_view_active_location'],
-        'cost_location' => ['location', 'chart_view_priced_location'],
         'cost_manufacturer' => ['manufacturer', 'chart_view_priced_manufacturer'],
         'cost_department' => ['department', 'chart_view_priced_department'],
     };
@@ -24,7 +23,7 @@
             <dl class="location-chart-summary" hidden>
                 <div><dt>{{ trans('presentation.chart_active_assets') }}</dt><dd data-location-total></dd></div>
                 <div><dt>{{ trans('presentation.chart_location_total_value') }}</dt><dd data-location-value></dd></div>
-                <div><dt>{{ trans('general.locations') }}</dt><dd data-location-count></dd></div>
+                <div><dt>{{ trans('presentation.chart_location_province') }}</dt><dd data-province-count></dd></div>
             </dl>
             <div id="location-chart-panel" role="tabpanel" aria-labelledby="location-count-tab"
                 data-value-label="{{ trans('presentation.chart_location_total_value') }}"

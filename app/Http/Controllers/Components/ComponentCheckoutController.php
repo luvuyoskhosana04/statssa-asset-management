@@ -116,6 +116,7 @@ class ComponentCheckoutController extends Controller
 
         $validator = Validator::make($request->all(), [
             'asset_id' => 'required|exists:assets,id',
+            'expected_checkin' => 'nullable|date_format:Y-m-d\TH:i',
             'assigned_qty' => "required|numeric|min:1|digits_between:1,$max_to_checkout",
         ]);
 
@@ -161,6 +162,7 @@ class ComponentCheckoutController extends Controller
                 'created_by' => auth()->user()->id,
                 'created_at' => date('Y-m-d H:i:s'),
                 'assigned_qty' => $component->checkout_qty,
+                'expected_checkin' => $request->date('expected_checkin'),
                 'asset_id' => $request->input('asset_id'),
                 'note' => $request->input('note'),
             ]);

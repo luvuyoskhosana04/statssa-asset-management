@@ -80,6 +80,12 @@
                 </div>
             @endif
 
+            <x-form.row name="expected_checkin" :label="trans('presentation.checkin_expected')" :required="false">
+                <x-slot:input>
+                    <input class="form-control" type="datetime-local" name="expected_checkin" id="expected_checkin" value="{{ old('expected_checkin') }}">
+                </x-slot:input>
+            </x-form.row>
+
             <x-form.row
                 :label="trans('admin/hardware/form.notes')"
                 :item="$snipe_component"

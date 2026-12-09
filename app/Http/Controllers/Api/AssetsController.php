@@ -214,6 +214,9 @@ class AssetsController extends Controller
                 switch ($upcoming_status) {
                     case 'due':
                         $assets->DueForCheckin($settings);
+                        if ($request->boolean('checkin_queue')) {
+                            $assets->where('assets.expected_checkin', '>=', now());
+                        }
                         break;
                     case 'overdue':
                         $assets->OverdueForCheckin();
@@ -273,7 +276,7 @@ class AssetsController extends Controller
             case 'ReturnsDue':
             case 'ReturnsOverdue':
             case 'ExpiringWarranties':
-                DashboardAttention::assets($assets, $status_type_key, today());
+                DashboardAttention::assets($assets, $status_type_key, today(), $request->query('dashboard_warranty_months'));
                 break;
             case 'ActiveCheckedOut':
                 $assets->notArchived()->where('assets.assigned_to', '>', 0);
@@ -334,6 +337,11 @@ class AssetsController extends Controller
             $assets->where('assets.status_id', '=', $request->input('status_id'));
         }
 
+        $statusLabel = $request->query('status_label');
+        if (is_string($statusLabel) && $statusLabel !== '') {
+            $assets->whereHas('status', fn ($query) => $query->where('name', $statusLabel));
+        }
+
         if ($request->filled('asset_tag')) {
             $assets->where('assets.asset_tag', '=', $request->input('asset_tag'));
         }
@@ -357,6 +365,7 @@ class AssetsController extends Controller
         }
 
         DashboardAssetFilters::apply($assets, $request);
+        \App\Support\OfficeFilter::apply($assets, 'assets.location_id');
 
         if ($request->filled('category_id')) {
             $assets->InCategory($request->input('category_id'));

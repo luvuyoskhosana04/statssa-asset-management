@@ -11,6 +11,18 @@ class DashboardLocationProvinces
 {
     public const UNSPECIFIED = '_unspecified';
 
+    public const PROVINCES = [
+        'eastern-cape' => 'Eastern Cape',
+        'free-state' => 'Free State',
+        'gauteng' => 'Gauteng',
+        'kwazulu-natal' => 'KwaZulu-Natal',
+        'limpopo' => 'Limpopo',
+        'mpumalanga' => 'Mpumalanga',
+        'north-west' => 'North West',
+        'northern-cape' => 'Northern Cape',
+        'western-cape' => 'Western Cape',
+    ];
+
     public static function resolve(Collection $locations): array
     {
         $byId = $locations->keyBy('id');
@@ -22,12 +34,12 @@ class DashboardLocationProvinces
                 $label = trim((string) $place->state);
                 $key = Str::slug($label);
                 if ($key !== '') {
-                    [$key, $label] = match ($key) {
-                        'kzn', 'kwazulu-natal', 'kwazulunatal' => ['kwazulu-natal', 'KwaZulu-Natal'],
-                        'orange-free-state', 'free-state' => ['free-state', 'Free State'],
-                        default => [$key, $label],
+                    $key = match ($key) {
+                        'kzn', 'kwazulunatal', 'kwa-zulu-natal' => 'kwazulu-natal',
+                        'orange-free-state' => 'free-state',
+                        default => $key,
                     };
-                    $provinces[$location->id] = ['key' => $key, 'label' => $label];
+                    $provinces[$location->id] = ['key' => $key, 'label' => self::PROVINCES[$key] ?? $label];
                     break;
                 }
             }

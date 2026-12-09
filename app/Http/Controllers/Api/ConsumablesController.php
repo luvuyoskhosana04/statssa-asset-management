@@ -112,6 +112,7 @@ class ConsumablesController extends Controller
             $consumables->where('consumables.default_supplier_id', '=', $request->input('supplier_id'));
         }
 
+        \App\Support\OfficeFilter::apply($consumables, 'consumables.location_id');
         if ($request->filled('location_id')) {
             $consumables->where('consumables.location_id', '=', $request->input('location_id'));
         }

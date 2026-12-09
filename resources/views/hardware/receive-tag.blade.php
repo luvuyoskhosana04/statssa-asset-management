@@ -1,57 +1,144 @@
 @extends('layouts/default')
 @section('title'){{ trans('presentation.receive_title') }} @parent @stop
-@push('css')<link rel="stylesheet" href="{{ asset('css/asset-intake.css') }}?v=10">@endpush
+@push('css')<link rel="stylesheet" href="{{ asset('css/asset-intake.css') }}?v=30">@endpush
 @section('content')
-<div id="receiving-drafts-hub" data-local-key="statssa-receiving-{{ auth()->id() }}-v1" data-draft-store="{{ route('hardware.receive.drafts.store') }}">
-
-@can('receive', \App\Models\Asset::class)<div id="receiving-recovery" class="alert alert-info" hidden><p id="receiving-recovery-message">{{ trans('intake.draft_recovery') }}</p><button type="button" id="receiving-recover" class="btn btn-default">{{ trans('intake.recover_draft') }}</button></div>@endcan
-<p class="help-block">{{ trans($tab === 'drafts' ? 'intake.drafts_intro' : 'presentation.receive_audit_intro') }}</p>
-<section class="box box-default receipt-history-panel">
+@php
+    $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
+    $historyQuery = ['q' => $search, 'per_page' => $batches->perPage()] + $activeFilters;
+    $clearUrl = route('hardware.receive.index', ['per_page' => $batches->perPage()]);
+    $appliedFilters = array_filter([
+        trans('general.search') => $search,
+        trans('receiving_screen.from') => $filters['from'] ?? null,
+        trans('receiving_screen.to') => $filters['to'] ?? null,
+        trans('general.location') => $filters['location'] ?? null,
+    ], fn ($value) => $value !== null && $value !== '');
+@endphp
+<section class="box box-default receipt-history-panel" aria-labelledby="receipt-history-heading">
     <div class="box-header with-border receipt-history-toolbar">
-        <nav class="receiving-tabs" aria-label="{{ trans('presentation.receive_title') }}"><a href="{{ route('hardware.receive.index') }}" @if($tab === 'history') aria-current="page" @endif>{{ trans('presentation.receive_audit') }}</a><a href="{{ route('hardware.receive.index', ['tab' => 'drafts']) }}" @if($tab === 'drafts') aria-current="page" @endif>{{ trans('intake.drafts') }} <span>{{ $drafts->total() }}</span></a></nav>
-        <div class="receipt-history-tools">
-            @if ($tab === 'history')<form action="{{ route('hardware.receive.index') }}" method="get" class="receipt-history-search" role="search">
-                <label for="receipt-history-search" class="sr-only">{{ trans('presentation.receive_search_history') }}</label>
-                <input id="receipt-history-search" name="q" value="{{ $search }}" class="form-control" placeholder="{{ trans('presentation.receive_search_placeholder') }}" maxlength="200">
-                <button class="btn btn-default" type="submit" aria-label="{{ trans('general.search') }}"><x-icon type="search" /></button>
-                @if ($search !== '')<a href="{{ route('hardware.receive.index') }}" class="btn btn-default">{{ trans('presentation.receive_clear_search') }}</a>@endif
-            </form>@endif
-            <a href="{{ route('hardware.receive.index', ['q' => $search, 'tab' => $tab]) }}" class="btn btn-default" aria-label="{{ trans('presentation.receive_refresh') }}"><x-icon type="refresh" /> {{ trans('intake.refresh') }}</a>
-            @can('receive', \App\Models\Asset::class)<a href="{{ route('hardware.receive.create') }}" class="btn btn-primary"><x-icon type="plus" /> {{ trans('presentation.receive_new') }}</a>@endcan
+        <h2 class="sr-only" id="receipt-history-heading">{{ trans('presentation.receive_audit') }}</h2>
+        <div class="receipt-history-tools receipt-history-actions">
+            <form action="{{ route('hardware.receive.index') }}" method="get" class="receipt-history-search" role="search">
+                <input type="hidden" name="per_page" value="{{ $batches->perPage() }}">
+                @foreach ($activeFilters as $name => $value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                @endforeach
+                <div class="btn-group" data-search-start-collapsed>
+                    <label for="receipt-history-search" class="sr-only">{{ trans('receiving_screen.search_receipts') }}</label>
+                    <input type="search" id="receipt-history-search" name="q" value="{{ $search }}" class="form-control" placeholder="{{ trans('receiving_screen.search_receipts') }}" maxlength="200" data-no-field-ui>
+                    <button class="btn btn-default" type="submit" aria-label="{{ trans('receiving_screen.search_receipts') }}"><x-icon type="search" /></button>
+                </div>
+            </form>
+            <button class="btn btn-default receipt-filter-toggle collapsed" type="button" data-toggle="collapse" data-target="#receipt-history-filters" aria-controls="receipt-history-filters" aria-expanded="false">
+                {{ trans('receiving_screen.filters') }}
+            </button>
+            <details class="asset-table-tools table-control-group receipt-table-tools">
+                <summary class="btn btn-default">{{ trans('presentation.table_tools') }}</summary>
+                <div class="asset-tools-panel table-control-panel">
+                    <a href="{{ $batches->url($batches->currentPage()) }}" class="btn btn-default"><x-icon type="refresh" /> {{ trans('intake.refresh') }}</a>
+                </div>
+            </details>
+            @can('receive', \App\Models\Asset::class)
+                <a href="{{ route('hardware.receive.create', ['layout' => 'scan']) }}" class="btn btn-primary receipt-history-primary">{{ trans('receiving_screen.receive_assets') }}</a>
+            @endcan
         </div>
     </div>
     <div class="box-body">
-        @if ($tab === 'drafts')
-        <div class="table-responsive"><table class="table table-striped receipt-history-table"><thead><tr><th scope="col">{{ trans('intake.draft_reference') }}</th><th scope="col">{{ trans('presentation.receive_datetime') }}</th><th scope="col">{{ trans('presentation.receive_items') }}</th><th scope="col">{{ trans('button.actions') }}</th></tr></thead><tbody>
-        @forelse ($drafts as $draft)<tr><th scope="row">DRF-{{ strtoupper(substr($draft->id, 0, 8)) }}</th><td><time class="receipt-local-time" datetime="{{ \Carbon\Carbon::parse($draft->updated_at)->toIso8601String() }}">{{ $draft->updated_at }}</time></td><td>{{ $draft->item_count }}</td><td><a class="btn btn-default" href="{{ route('hardware.receive.drafts.resume', $draft->id) }}">{{ trans('intake.resume_draft') }}</a> <button type="button" class="btn btn-danger receiving-delete-draft" data-delete-url="{{ route('hardware.receive.drafts.discard', $draft->id) }}" data-reference="DRF-{{ strtoupper(substr($draft->id, 0, 8)) }}">{{ trans('intake.delete_draft') }}</button></td></tr>
-        @empty<tr><td colspan="4" class="receipt-history-empty">{{ trans('intake.drafts_empty') }}</td></tr>@endforelse
-        </tbody></table></div>{{ $drafts->links() }}
-        @else
+        <div id="receipt-history-filters" class="collapse">
+            <form action="{{ route('hardware.receive.index') }}" method="get" class="receipt-filter-form">
+                <input type="hidden" name="q" value="{{ $search }}">
+                <input type="hidden" name="per_page" value="{{ $batches->perPage() }}">
+                <fieldset class="receipt-filter-dates">
+                    <legend>{{ trans('receiving_screen.date_range') }}</legend>
+                    <div class="receipt-filter-date-fields">
+                        <div>
+                            <label for="receipt-from">{{ trans('receiving_screen.from') }}</label>
+                            <input type="date" id="receipt-from" name="from" class="form-control" value="{{ $filters['from'] ?? '' }}" data-no-field-ui>
+                        </div>
+                        <div>
+                            <label for="receipt-to">{{ trans('receiving_screen.to') }}</label>
+                            <input type="date" id="receipt-to" name="to" class="form-control" value="{{ $filters['to'] ?? '' }}" data-no-field-ui>
+                        </div>
+                    </div>
+                </fieldset>
+                <div class="receipt-history-location">
+                    <label for="receipt-location">{{ trans('general.location') }}</label>
+                    <select id="receipt-location" name="location" class="form-control" data-no-field-ui>
+                        <option value="">{{ trans('receiving_screen.all_locations') }}</option>
+                        @foreach ($locations as $location)
+                            <option value="{{ $location }}" @selected(($filters['location'] ?? '') === $location)>{{ $location }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-default">{{ trans('receiving_screen.apply') }}</button>
+            </form>
+        </div>
+        @if ($appliedFilters)
+            <div class="receipt-applied-filters" role="group" aria-label="{{ trans('receiving_screen.applied_filters') }}">
+                <ul class="list-unstyled">
+                    @foreach ($appliedFilters as $label => $value)
+                        <li><strong>{{ $label }}</strong> {{ $value }}</li>
+                    @endforeach
+                </ul>
+                <a class="btn btn-link" href="{{ $clearUrl }}">{{ trans('receiving_screen.clear_filters') }}</a>
+            </div>
+        @endif
         <div class="table-responsive">
             <table class="table table-striped receipt-history-table">
-                <thead><tr><th scope="col">{{ trans('presentation.receive_batch_reference') }}</th><th scope="col" aria-sort="descending">{{ trans('presentation.receive_datetime') }} <span aria-hidden="true">↓</span></th><th scope="col">{{ trans('presentation.receive_receiver') }}</th><th scope="col">{{ trans('presentation.receive_items') }}</th><th scope="col">{{ trans('general.location') }}</th><th scope="col">{{ trans('button.actions') }}</th></tr></thead>
+                <thead><tr>
+                    <th scope="col">{{ trans('receiving_screen.receipt_reference') }}</th>
+                    <th scope="col" aria-sort="descending">{{ trans('presentation.receive_datetime') }} <span aria-hidden="true">↓</span></th>
+                    <th scope="col">{{ trans('receiving_screen.received_by') }}</th>
+                    <th scope="col">{{ trans('general.assets') }}</th>
+                    <th scope="col">{{ trans('general.location') }}</th>
+                    <th scope="col">{{ trans('receiving_screen.action') }}</th>
+                </tr></thead>
                 <tbody>
                 @forelse ($batches as $batch)
+                    @php
+                        $reference = 'RCV-'.str_pad((string) $batch->id, 6, '0', STR_PAD_LEFT);
+                        $url = route('hardware.receive.show', ['batchId' => $batch->id]);
+                        $time = \Carbon\Carbon::parse($batch->created_at);
+                    @endphp
                     <tr id="receipt-batch-{{ $batch->id }}">
-                        <th scope="row"><a href="{{ route('hardware.receive.show', ['batchId' => $batch->id]) }}">RCV-{{ str_pad((string) $batch->id, 6, '0', STR_PAD_LEFT) }}</a><small class="receipt-subtext">{{ $batch->status_name ?? trans('presentation.receive_not_recorded') }}</small></th>
-                        <td><time class="receipt-local-time" datetime="{{ \Carbon\Carbon::parse($batch->created_at)->toIso8601String() }}">{{ $batch->created_at }} {{ config('app.timezone') }}</time></td>
-                        <td>{{ $batch->receiver_name }}</td><td><strong>{{ number_format($batch->item_count) }}</strong></td>
+                        <th scope="row">
+                            <a href="{{ $url }}">{{ $reference }}</a>
+                            <small class="receipt-subtext">{{ $batch->status_name ?? trans('presentation.receive_not_recorded') }}</small>
+                        </th>
+                        <td><time class="receipt-local-time" datetime="{{ $time->toIso8601String() }}">{{ $batch->created_at }} {{ config('app.timezone') }}</time></td>
+                        <td>{{ $batch->receiver_name }}</td>
+                        <td><strong>{{ number_format($batch->item_count) }}</strong></td>
                         <td>{{ $batch->location_name ?? trans('presentation.receive_existing_locations') }}</td>
-                        <td><a class="btn btn-default btn-sm" href="{{ route('hardware.receive.show', ['batchId' => $batch->id]) }}">{{ trans('presentation.receive_view_batch') }}<span class="sr-only"> RCV-{{ str_pad((string) $batch->id, 6, '0', STR_PAD_LEFT) }}</span></a></td>
+                        <td><a class="btn btn-default btn-sm" href="{{ $url }}">{{ trans('receiving_screen.view_receipt') }}<span class="sr-only"> {{ $reference }}</span></a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="receipt-history-empty">{{ trans('presentation.'.($search === '' ? 'receive_history_empty' : 'receive_search_empty')) }}</td></tr>
+                    <tr><td colspan="6" class="receipt-history-empty">{{ trans('presentation.'.($search === '' && !$activeFilters ? 'receive_history_empty' : 'receive_search_empty')) }}</td></tr>
                 @endforelse
                 </tbody>
             </table>
         </div>
-        @endif
     </div>
-    @if ($tab === 'history' && $batches->total())
-    <div class="box-footer receipt-history-pagination"><span>{{ trans('presentation.receive_history_count', ['first' => $batches->firstItem(), 'last' => $batches->lastItem(), 'total' => $batches->total()]) }}</span>{{ $batches->links() }}</div>
-    @endif
+    <div class="box-footer receipt-history-pagination">
+        <div class="receipt-pagination-detail">
+            <span>{{ $batches->isEmpty() ? trans('receiving_screen.no_receipts') : trans('receiving_screen.showing_receipts', ['first' => $batches->firstItem(), 'last' => $batches->lastItem(), 'total' => $batches->total()]) }}</span>
+            <div class="btn-group dropup">
+                <button type="button" class="btn btn-primary dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+                    {{ $batches->perPage() }} <span class="caret" aria-hidden="true"></span>
+                    <span class="sr-only">{{ trans('receiving_screen.rows_per_page') }}</span>
+                </button>
+                <ul class="dropdown-menu">
+                    @foreach ($pageSizes as $pageSize)
+                        <li @class(['active' => $pageSize === $batches->perPage()])>
+                            <a href="{{ route('hardware.receive.index', array_replace($historyQuery, ['per_page' => $pageSize])) }}" @if ($pageSize === $batches->perPage()) aria-current="true" @endif>{{ $pageSize }}</a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+            <span aria-hidden="true">{{ trans('receiving_screen.rows_per_page') }}</span>
+        </div>
+        {{ $batches->links() }}
+    </div>
 </section>
-</div>
-<div class="modal fade" id="receiving-delete-modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="receiving-delete-heading"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title" id="receiving-delete-heading">{{ trans('intake.delete_draft_title') }}</h2></div><div class="modal-body"><p>{{ trans('intake.delete_draft_help') }}</p><strong id="receiving-delete-reference"></strong><p id="receiving-delete-error" class="alert alert-danger" role="alert" hidden>{{ trans('intake.delete_draft_error') }}</p></div><div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">{{ trans('button.cancel') }}</button><button type="button" class="btn btn-danger" id="receiving-delete-confirm">{{ trans('intake.delete_draft') }}</button></div></div></div></div>
 @stop
-@section('moar_scripts')<script src="{{ asset('js/receipt-history.js') }}?v=3"></script>@stop
+@section('moar_scripts')
+    <script src="{{ asset('js/receipt-history.js') }}?v=4"></script>
+@stop

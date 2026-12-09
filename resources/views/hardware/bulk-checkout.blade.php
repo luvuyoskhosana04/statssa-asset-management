@@ -33,6 +33,16 @@
                         <x-form.row name="bulk_destination" id="bulk-destination" :label="trans('bulk_checkout.destination')">
                             <x-slot:input><select id="bulk-destination" class="form-control"><option value="">{{ trans('bulk_checkout.destination') }}</option>@foreach($locations as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></x-slot:input>
                         </x-form.row>
+                        <x-form.row name="source_location_id" id="bulk-source-office" :label="trans('bulk_checkout.stock_at')" :required="true">
+                            <x-slot:input>
+                                <select id="bulk-source-office" class="form-control">
+                                    <option value="">{{ trans('general.select_location') }}</option>
+                                    @foreach ($locations as $id => $name)
+                                        <option value="{{ $id }}">{{ $name }}</option>
+                                    @endforeach
+                                </select>
+                            </x-slot:input>
+                        </x-form.row>
                     </div>
                     <div class="bulk-target" data-target="project" hidden>
                         <x-form.row name="bulk_project" id="bulk-project" :label="trans('bulk_checkout.modes.project')">
@@ -50,10 +60,7 @@
         <section class="box box-default bulk-items-card">
             <div class="box-body">
                 <div class="bulk-section-title"><h2>{{ trans('bulk_checkout.scan_title') }}</h2></div>
-                <details id="bulk-stock-scope" class="bulk-stock-scope"><summary>{{ trans('bulk_checkout.stock_source') }}<span id="bulk-source-summary"></span></summary><div class="bulk-scope-fields"><div class="bulk-fields">                    <x-form.row name="source_location_id" id="bulk-source-office" :label="trans('bulk_checkout.stock_at')">
-                        <x-slot:input><select id="bulk-source-office" placeholder="{{ trans('bulk_checkout.all_locations') }}" class="form-control"><option value="">{{ trans('bulk_checkout.all_locations') }}</option>@foreach($locations as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></x-slot:input>
-                    </x-form.row>
-</div>                <div class="bulk-source-controls">
+                <div class="bulk-source-controls">
                     <label for="bulk-source-type">{{ trans('bulk_checkout.source') }}</label>
                     <select class="form-control" id="bulk-source-type" data-no-field-ui>
                         @foreach(trans('bulk_checkout.sources') as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
@@ -62,7 +69,6 @@
                     <div id="bulk-supplier-wrap" hidden><label class="sr-only" for="bulk-source-supplier">{{ trans('general.supplier') }}</label><select class="form-control" id="bulk-source-supplier" data-no-field-ui><option value="">{{ trans('general.select_supplier') }}</option>@foreach($suppliers as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></div>
                 </div>
                 <p class="help-block">{{ trans('bulk_checkout.source_help') }}</p>
-</div></details>
                 <div class="bulk-scanner-wrap"><label for="bulk-scan">{{ trans('bulk_checkout.scan_label') }}</label>
                 <div class="bulk-scanner"><input id="bulk-scan" class="form-control" placeholder="{{ trans('bulk_checkout.scan_placeholder') }}" autocomplete="off" data-no-field-ui><button class="btn btn-primary" type="button" id="bulk-scan-add">{{ trans('bulk_checkout.add') }}</button></div>
                 <p class="help-block">{{ trans('bulk_checkout.scan_help') }}</p></div>
@@ -99,5 +105,5 @@
     </form>
 </div>
 @stop
-@push('css')<link rel="stylesheet" href="{{ asset('css/bulk-checkout-session.css') }}?v=9">@endpush
-@push('js')<script defer src="{{ asset('js/bulk-checkout-session.js') }}?v=10" nonce="{{ csrf_token() }}"></script>@endpush
+@push('css')<link rel="stylesheet" href="{{ asset('css/bulk-checkout-session.css') }}?v=12">@endpush
+@push('js')<script defer src="{{ asset('js/bulk-checkout-session.js') }}?v=12" nonce="{{ csrf_token() }}"></script>@endpush

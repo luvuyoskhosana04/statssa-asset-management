@@ -39,6 +39,7 @@ class BulkCheckoutSessionController extends Controller
     public function catalog(BulkCheckoutCatalogRequest $request): JsonResponse
     {
         $input = $request->validated();
+        $input['browse'] = empty($input['scan']);
         $rows = BuildBulkCheckoutInventoryAction::run($request->user(), $input);
         if (! empty($input['scan']) && (count($rows) !== 1 || ! $rows[0]['remaining'])) {
             throw ValidationException::withMessages(['scan' => trans('bulk_checkout.scan_unavailable')]);

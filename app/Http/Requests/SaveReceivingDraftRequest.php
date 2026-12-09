@@ -10,6 +10,7 @@ class SaveReceivingDraftRequest extends Request
     protected $rules = [
         'request_key' => 'required|uuid',
         'company_id' => 'nullable|integer',
+        'model_id' => 'nullable|integer',
         'version' => 'nullable|integer|in:1,2',
         'status_id' => 'nullable|integer',
         'location_id' => 'nullable|integer',
@@ -25,8 +26,9 @@ class SaveReceivingDraftRequest extends Request
     public function rules(): array
     {
         return $this->rules + [
-            'condition' => ['nullable', Rule::in(array_merge(['not_recorded'], ReceiveAssetRequest::CONDITIONS))],
-        ];
+            'condition' => ['nullable', Rule::in(['not_recorded', ...CreateReceivedAssetsRequest::supportedConditions()])],
+        ] + CreateReceivedAssetsRequest::orderRules() + CreateReceivedAssetsRequest::deliveryRules('delivery')
+            + CreateReceivedAssetsRequest::deliveryRules('items.*.delivery');
     }
 
     public function authorize(): bool

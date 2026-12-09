@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Dashboard\BuildLiveDashboardAction;
 use App\Helpers\Helper;
+use App\Models\Asset;
 use App\Support\LowStock;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -41,7 +43,17 @@ class DashboardController extends Controller
             Artisan::call('passport:install', ['--no-interaction' => true]);
         }
 
-        return view('dashboard');
+        $host = ['localhost', '127.0.0.1', '::1'];
+        $localReference = in_array(request()->getHost(), $host, true)
+            && in_array(parse_url(config('app.url'), PHP_URL_HOST), $host, true)
+            && Gate::allows('view', Asset::class);
+        $reference = $localReference && request()->query('design') === 'reference';
+        $tab = request()->query('tab');
+        $tab = in_array($tab, ['overview', 'utilisation', 'distribution', 'lifecycle'], true) ? $tab : 'overview';
+        $liveDashboard = ! $reference && request()->query('design') !== 'classic' && Gate::allows('view', Asset::class)
+            ? BuildLiveDashboardAction::run($tab) : null;
+
+        return view('dashboard', compact('localReference', 'reference', 'liveDashboard'));
     }
 
     public function lowStock(): View

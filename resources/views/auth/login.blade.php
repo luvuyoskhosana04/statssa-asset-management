@@ -1,7 +1,9 @@
 @extends('layouts/welcome')
 
 @section('welcome-intro')
-    @include('auth.partials.welcome-intro')
+    @unless (request()->boolean('expired'))
+        @include('auth.partials.welcome-intro')
+    @endunless
 @endsection
 
 @section('content')
@@ -12,6 +14,9 @@
                 <span class="solution-name">{{ trans('auth/role-login.platform') }} <span class="solution-word">{{ trans('auth/role-login.solution_word') }}</span></span>
             </h1>
             <p class="welcome-description">{{ trans('auth/role-login.description') }}</p>
+            @if (request()->boolean('expired'))
+                @include('auth.partials.session-expired-message')
+            @endif
             <form class="role-form" action="{{ route('login') }}" method="POST">
                 @csrf
                 <div class="credential-field">
@@ -48,7 +53,9 @@
 @endsection
 
 @section('scripts')
-    @include('auth.partials.welcome-intro-script')
+    @unless (request()->boolean('expired'))
+        @include('auth.partials.welcome-intro-script')
+    @endunless
     <script nonce="{{ csrf_token() }}">
         document.querySelector('.role-form').addEventListener('submit', function () {
             var button = this.querySelector('button');

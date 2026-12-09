@@ -25,6 +25,7 @@ class AccessoryCheckout extends Model
         'assigned_to',
         'assigned_type',
         'note',
+        'expected_checkin',
     ];
 
     protected $presenter = AccessoryPresenter::class;

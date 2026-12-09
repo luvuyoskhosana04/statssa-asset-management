@@ -6,11 +6,14 @@
     <title>{{ trans('auth/role-login.title') }}</title>
     <meta name="theme-color" content="#e2d7bf">
     @include('partials.branding.favicon')
+    @if (request()->boolean('expired'))
+        <link rel="stylesheet" href="{{ asset('css/session-timeout.css') }}?v=1">
+    @endif
     <link rel="stylesheet" href="{{ asset('css/welcome.css') }}?v=10">
-    <link rel="stylesheet" href="{{ asset('css/stats-sa-theme.css') }}?v=100">
+    <link rel="stylesheet" href="{{ asset('css/stats-sa-theme.css') }}?v=102">
 </head>
 <body class="stats-sa-welcome">
-    <a class="skip-link" href="#{{ config('auth.demo_role_login') ? 'role' : 'username' }}">{{ trans('auth/role-login.skip') }}</a>
+    <a class="skip-link" href="#{{ request()->boolean('expired') ? 'session-expired-heading' : (config('auth.demo_role_login') ? 'role' : 'username') }}">{{ trans('auth/role-login.skip') }}</a>
     <div class="page-shell">
         <header class="welcome-header">
             <div class="wordmark">

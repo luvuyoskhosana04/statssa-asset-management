@@ -6,6 +6,7 @@ use App\Models\Asset;
 use App\Models\Company;
 use App\Models\CustomField;
 use App\Models\Location;
+use App\Models\Statuslabel;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Testing\Fluent\AssertableJson;
@@ -13,6 +14,24 @@ use Tests\TestCase;
 
 class AssetIndexTest extends TestCase
 {
+    public function test_asset_index_filters_by_exact_status_label(): void
+    {
+        $transit = Statuslabel::factory()->create(['name' => 'In Transit']);
+        $other = Statuslabel::factory()->create(['name' => 'In Transit Review']);
+        $matching = Asset::factory()->create(['status_id' => $transit->id]);
+        Asset::factory()->create(['status_id' => $other->id]);
+
+        $this->actingAsForApi(User::factory()->superuser()->create())
+            ->getJson(route('api.assets.index', ['status_label' => 'In Transit']))
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('rows.0.id', $matching->id);
+
+        $this->getJson(route('api.assets.index', ['status_label' => 'Awaiting Receipt']))
+            ->assertOk()
+            ->assertJsonPath('total', 0);
+    }
+
     public function test_asset_api_index_returns_expected_assets()
     {
         Asset::factory()->count(3)->create();
@@ -93,6 +112,26 @@ class AssetIndexTest extends TestCase
                 'rows',
             ])
             ->assertJson(fn (AssertableJson $json) => $json->has('rows', 3)->etc());
+    }
+
+    public function test_checkin_queue_separates_assets_due_later_today_from_overdue_assets(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-03 12:00:00'));
+        $user = User::factory()->superuser()->create();
+        $upcoming = Asset::factory()->create([
+            'assigned_to' => $user->id, 'assigned_type' => User::class, 'expected_checkin' => '2026-12-03 15:00:00',
+        ]);
+        $overdue = Asset::factory()->create([
+            'assigned_to' => $user->id, 'assigned_type' => User::class, 'expected_checkin' => '2026-12-03 09:00:00',
+        ]);
+
+        $this->actingAsForApi($user);
+        foreach (['due' => $upcoming, 'overdue' => $overdue] as $status => $asset) {
+            $this->getJson(route('api.assets.list-upcoming', ['action' => 'checkins', 'upcoming_status' => $status, 'checkin_queue' => 1]))
+                ->assertOk()
+                ->assertJsonPath('total', 1)
+                ->assertJsonPath('rows.0.id', $asset->id);
+        }
     }
 
     public function test_asset_api_index_returns_overdue_for_expected_checkin()

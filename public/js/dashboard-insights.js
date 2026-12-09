@@ -166,16 +166,6 @@
         button.onclick = function () { expanded = !expanded; draw(); };
         draw();
     }
-    function locationLabels(locations) {
-        var locationsById = new Map(locations.map(function (row) { return [row.id, row]; }));
-        var duplicateLabels = new Map();
-        locations.forEach(function (row) { duplicateLabels.set(row.label, (duplicateLabels.get(row.label) || 0) + 1); });
-        return function (row) {
-            var parent = locationsById.get(locationsById.get(row.id)?.parent_id);
-            if (duplicateLabels.get(row.label) > 1 && parent) return {...row, label: row.label + ' · ' + parent.label};
-            return row;
-        };
-    }
     function renderLocationChart(assets) {
         var card = document.querySelector('[data-insight-chart="locations"]');
         if (!card || !window.StatsDashboardCharts) return;
@@ -203,7 +193,7 @@
         currency.replaceChildren(...totals.map(function (row) { return new Option(currencyLabel(row.currency), row.currency); }));
         if (totals.some(function (row) { return row.currency === 'ZAR'; })) currency.value = 'ZAR';
         summary.querySelector('[data-location-total]').textContent = numbers.format(assets.total);
-        summary.querySelector('[data-location-count]').textContent = numbers.format(locations.filter(function (row) { return row.id != null; }).length);
+        summary.querySelector('[data-province-count]').textContent = numbers.format(countProvinces.filter(function (row) { return row.id !== panel.dataset.unknownProvinceKey; }).length);
         summary.hidden = false;
         var countAction = card.querySelector('.insight-chart-action');
         var valueAction = card.querySelector('.insight-location-value-action');
@@ -256,9 +246,8 @@
         if (total) window.StatsDashboardNumbers.set(document.getElementById('insight-cost-total'), total.amount, function (value) { return currencyLabel(total.currency) + ' ' + money.format(value); });
         else text('insight-cost-total', copy.chart_empty);
         text('insight-priced-count', total ? interpolate(copy.chart_priced, {count: numbers.format(total.priced)}) : '');
-        ['location', 'manufacturer', 'department'].forEach(function (group) {
+        ['manufacturer', 'department'].forEach(function (group) {
             var rows = (costs[group] || []).filter(function (row) { return row.currency === currency; });
-            if (group === 'location') rows = rows.map(locationLabels(payload.assets.locations));
             var action = document.querySelector('[data-insight-chart="cost_' + group + '"] .insight-chart-action');
             if (action) {
                 action.hidden = !rows.length;

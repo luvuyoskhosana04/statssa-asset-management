@@ -431,6 +431,7 @@
 .ui-refresh .main-sidebar .sidebar-menu .treeview-menu>li>a:hover,.ui-refresh .main-sidebar .sidebar-menu .treeview-menu>li>a:focus-visible{background:var(--ui-soft)!important;color:var(--ui-ink)!important}
 
 /* Contextual actions follow the same selection rule across inventory lists. */
+.ui-refresh [data-table-bulk-actions]:not(.bs-bars *){display:none!important}
 .ui-refresh .fixed-table-toolbar>.bs-bars:has(select[name="bulk_actions"]):not(.has-selection){display:none!important}
 .ui-refresh .fixed-table-toolbar>.bs-bars:has(>div:empty):not(:has(a,button,input,select)){display:none!important}
 .ui-refresh .fixed-table-toolbar>.bs-bars:has(select[name="bulk_actions"]){min-width:0!important;padding:0}
@@ -1280,4 +1281,61 @@ body.ui-refresh .table-header-aligned>.box-title{flex:1 1 auto;min-width:0;paddi
 body.ui-refresh .table-header-aligned>.table-header-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 0 auto;padding:0;min-height:44px;max-width:100%}
 body.ui-refresh .table-header-aligned>.box-tools{position:static;transform:none;margin:0;flex:0 0 auto}
 body.ui-refresh .table-header-toolbar>.bs-bars:empty{display:none}
+.ui-refresh .header-office-filter{position:relative}
+.ui-refresh .header-office-filter>summary{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px;border:1px solid transparent;border-radius:999px;color:var(--ui-ink);cursor:pointer;list-style:none}
+.ui-refresh .header-office-filter>summary::-webkit-details-marker{display:none}
+.ui-refresh .header-office-filter[open]>summary,.ui-refresh .header-office-filter>summary:hover{background:var(--ui-alt);border-color:var(--ui-line)}
+.ui-refresh .header-office-icon{font-size:16px;line-height:1;flex-shrink:0}
+.ui-refresh .header-office-name{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ui-refresh .header-office-panel{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:1050;display:grid;gap:8px;width:min(300px,calc(100vw - 24px));padding:14px;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-surface);box-shadow:var(--ui-float-shadow)}
+.ui-refresh .header-office-panel label{margin:0}
+.ui-refresh .header-office-panel select[size]{height:auto;padding:4px}
+.ui-refresh .header-office-panel option{padding:6px 8px;border-radius:4px}
+.ui-refresh .header-office-panel [hidden]{display:none!important}
+.ui-refresh .header-office-empty{margin:0;color:var(--ui-muted)}
+.ui-refresh .header-office-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.ui-refresh .header-office-filter:not([open])>.header-office-panel{display:none}
+@media(max-width:767px){
+ .ui-refresh .main-header .navbar-custom-menu>.navbar-nav>.header-office-slot{flex:0 0 auto}
+ .ui-refresh .header-office-filter{position:static}
+ .ui-refresh .header-office-filter>summary{padding-inline:6px}
+ .ui-refresh .header-office-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .ui-refresh .header-office-panel{top:100%;inset-inline-end:8px}
+}
+.ui-refresh .checkin-workspace{display:grid;gap:14px}
+.ui-refresh .checkin-workspace .box{margin-bottom:0;min-width:0}
+.ui-refresh .checkin-workspace h2{font-size:16px;margin:0}
+.ui-refresh .checkin-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
+.ui-refresh .checkin-heading p{color:var(--ui-muted);margin:0}
+.ui-refresh .checkin-workspace .project-tabs{display:flex;flex-wrap:wrap;margin:0}
+.ui-refresh .checkin-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.ui-refresh .checkin-summary-card{display:flex;flex-direction:column;gap:4px;padding:16px}
+.ui-refresh .checkin-summary-card strong{font-size:24px;line-height:1.25}
+.ui-refresh .checkin-summary-card span,.ui-refresh .checkin-age p{color:var(--ui-muted)}
+.ui-refresh .checkin-summary-card a{align-self:start;margin-top:6px}
+.ui-refresh .checkin-summary-overdue strong,.ui-refresh .checkin-date-overdue{color:var(--ui-danger)}
+.ui-refresh .checkin-age,.ui-refresh .checkin-queue{padding:16px}
+.ui-refresh .checkin-age-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:12px}
+.ui-refresh .checkin-age-group{min-width:0;padding:14px 16px;border-radius:10px;background:var(--ui-alt)}
+.ui-refresh .checkin-age-group h3{font-size:13px;font-weight:600;margin:0 0 10px}
+.ui-refresh .checkin-age-group p{margin:0;font-size:13px}
+.ui-refresh .checkin-bars{display:grid;grid-template-columns:max-content minmax(12px,1fr) max-content;gap:8px 12px;margin:0}
+.ui-refresh .checkin-bars+.checkin-bars{margin-top:14px}
+.ui-refresh .checkin-bars>div,.ui-refresh .checkin-bars dd{display:grid;grid-template-columns:subgrid;align-items:center}
+.ui-refresh .checkin-bars>div{grid-column:1/-1}
+.ui-refresh .checkin-bars dt{font-size:13px;font-weight:400}
+.ui-refresh .checkin-bars dd{grid-column:2/-1;margin:0}
+.ui-refresh .checkin-bar-track{display:block;background:var(--ui-line);border-radius:8px;height:5px}
+.ui-refresh .checkin-bar-value{text-align:end;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.ui-refresh .checkin-bar-track i{display:block;background:var(--ui-success);height:100%;border-radius:inherit}
+.ui-refresh .checkin-age-overdue i{background:var(--ui-danger)}
+.ui-refresh .checkin-queue,.ui-refresh #checkin-age-title{scroll-margin-top:calc(var(--ui-header-height,62px) + 12px)}
+/* Keep the skip-link focus indicator local to the page heading. */
+.ui-refresh #main:has(>.row + #webui .checkin-workspace):focus-visible{outline:none}
+.ui-refresh .content-header:has(+ #main:focus-visible .checkin-workspace) .pagetitle{outline:2px solid var(--ui-accent);outline-offset:3px;border-radius:4px}
+.ui-refresh .checkin-queue>.checkin-queue-header{padding:0;margin:6px 0 8px}
+.ui-refresh .checkin-tab-groups{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;min-width:0}
+.ui-refresh .checkin-queue .project-tabs .badge{margin-inline-start:4px}
+.ui-refresh .checkin-assignment-table{margin-top:12px}
+.ui-refresh .checkin-date-overdue{display:block}
 @media(max-width:767px){body.ui-refresh .table-toolbar-aligned>.columns{width:auto;max-width:100%}body.ui-refresh .table-header-aligned>.table-header-toolbar{flex:1 1 100%}body.ui-refresh .table-toolbar-aligned>.bs-bars{flex-basis:100%}}

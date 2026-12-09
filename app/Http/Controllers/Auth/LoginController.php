@@ -84,6 +84,10 @@ class LoginController extends Controller
             return view('auth.role-login', ['roles' => array_keys(config('auth.demo_roles'))]);
         }
 
+        if ($request->boolean('expired') && $this->saml->isEnabled()) {
+            return view('auth.session-expired');
+        }
+
         $this->loginViaRemoteUser($request);
         $this->loginViaSaml($request);
         if (Auth::check()) {
@@ -550,7 +554,7 @@ class LoginController extends Controller
         }
 
         $request->session()->regenerate(true);
-        $request->session()->forget('2fa_authed');
+        $request->session()->forget(['2fa_authed', \App\Http\Middleware\ExpireIdleSession::LAST_ACTIVITY]);
 
         if ($request->session()->has('password_hash_'.Auth::getDefaultDriver())) {
             $request->session()->remove('password_hash_'.Auth::getDefaultDriver());

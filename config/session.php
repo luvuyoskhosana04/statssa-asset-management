@@ -39,6 +39,8 @@ return [
 
     'lifetime' => env('SESSION_LIFETIME', 12000),
 
+    'idle_timeout' => (int) env('SESSION_IDLE_TIMEOUT', 300),
+
     'expire_on_close' => env('EXPIRE_ON_CLOSE', false),
 
     /*

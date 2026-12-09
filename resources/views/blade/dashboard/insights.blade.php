@@ -113,7 +113,7 @@
 @endcan
 @elseif ($section === 'purchases')
 @can('view', \App\Models\Asset::class)
-<div class="row dashboard-row-eq insight-chart-grid dashboard-canvas">
+<div class="row dashboard-row-eq insight-chart-grid dashboard-canvas dashboard-purchase-grid">
     <div class="col-md-12 dashboard-canvas-heading"><div class="dashboard-section-heading"><h2>{{ trans('presentation.dashboard_nav_purchases') }}</h2><p>{{ trans('presentation.dashboard_financials_help') }}</p></div></div>
     <div class="col-md-12 dashboard-purchase-panel">
         <section class="box box-default insight-cost-summary"><div class="box-header with-border cost-overview-header"><h2 class="box-title">{{ trans('presentation.chart_purchase') }}</h2></div>
@@ -125,10 +125,9 @@
                 <div class="purchase-history"><div class="purchase-history-heading"><h3>{{ trans('presentation.dashboard_purchase_activity') }}</h3><span id="purchase-history-year"></span></div><div id="purchase-history-chart"></div></div></div>
             </div></section>
     </div>
-    <div class="col-md-6"><x-dashboard.comparison-chart chart="cost_location" :title="trans('presentation.chart_cost_location')" /></div>
-    <div class="col-md-6"><x-dashboard.comparison-chart chart="cost_manufacturer" :title="trans('presentation.chart_cost_manufacturer')" /></div>
+    <div class="{{ auth()->user()->can('view', \App\Models\User::class) ? 'col-md-6' : 'col-md-12' }}"><x-dashboard.comparison-chart chart="cost_manufacturer" :title="trans('presentation.chart_cost_manufacturer')" /></div>
     @can('view', \App\Models\User::class)
-    <div class="col-md-12"><x-dashboard.comparison-chart chart="cost_department" :title="trans('presentation.chart_cost_department')" /></div>
+    <div class="col-md-6"><x-dashboard.comparison-chart chart="cost_department" :title="trans('presentation.chart_cost_department')" /></div>
     @endcan
 </div>
 @endcan

@@ -99,6 +99,33 @@ class DashboardTest extends TestCase
             ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('rows.0.id', $available->id);
     }
 
+    public function test_overview_gauge_counts_location_and_user_checkouts_and_project_reservations_once(): void
+    {
+        $viewer = User::factory()->admin()->create();
+        $ready = Statuslabel::factory()->readyToDeploy()->create();
+        $out = Statuslabel::factory()->create(['name' => 'Out of service']);
+        $parent = Asset::factory()->create(['status_id' => Statuslabel::factory()->archived()->create()->id]);
+        $inventory = Asset::factory()->state(['status_id' => $ready->id]);
+        $inventory->create();
+        $checkedOut = $inventory->assignedToUser($viewer)->create();
+        $inventory->assignedToLocation()->create();
+        $reserved = $inventory->create();
+        $inventory->create(['assigned_to' => $parent->id, 'assigned_type' => Asset::class]);
+        $unavailable = $inventory->assignedToUser($viewer)->create(['status_id' => $out->id]);
+        $project = Project::factory()->create();
+        foreach ([$reserved, $checkedOut, $unavailable] as $asset) {
+            $project->assets()->attach($asset->id, [
+                'original_status_id' => $asset->status_id, 'reserved_by' => $viewer->id,
+            ]);
+        }
+
+        $this->actingAs($viewer)->get(route('home', ['tab' => 'overview']))
+            ->assertOk()
+            ->assertSee('Checked Out to Locations, Users & Reserved for Projects')
+            ->assertSee('aria-label="Assets deployed: 75%"', false)
+            ->assertSee('3 of 4 eligible assets deployed');
+    }
+
     public function test_province_drill_down_includes_rooms_with_an_inherited_province(): void
     {
         $viewer = User::factory()->admin()->create();

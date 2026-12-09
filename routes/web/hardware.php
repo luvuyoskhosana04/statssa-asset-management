@@ -37,10 +37,12 @@ Route::group(
         Route::get('receive-tag/create', [AssetReceivingController::class, 'create'])->name('hardware.receive.create')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.receive.index')->push(trans('presentation.receive_assets_title'), route('hardware.receive.create')));
         Route::post('receive-tag/drafts', [AssetReceivingController::class, 'saveDraft'])->name('hardware.receive.drafts.store');
+        Route::post('receive-tag/sample', [AssetReceivingController::class, 'finishSample'])->name('hardware.receive.sample');
         Route::get('receive-tag/drafts/{draft}', [AssetReceivingController::class, 'create'])->whereUuid('draft')->name('hardware.receive.drafts.resume')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.receive.index')->push(trans('intake.resume_draft')));
         Route::delete('receive-tag/drafts/{draft}', [AssetReceivingController::class, 'discardDraft'])->whereUuid('draft')->name('hardware.receive.drafts.discard');
         Route::post('receive-tag/check-barcode', [AssetReceivingController::class, 'checkBarcode'])->name('hardware.receive.check-barcode');
+        Route::get('receive-tag/order-details', [AssetReceivingController::class, 'orderDetails'])->name('hardware.receive.order-details');
         Route::post('receive-tag/new-batches', [AssetReceivingController::class, 'storeNewBatch'])->name('hardware.receive.new-batches.store');
         Route::post('receive-tag/batches', [AssetReceivingController::class, 'storeBatch'])->name('hardware.receive.batches.store');
         Route::get('receive-tag/batches/{batchId}', [AssetReceivingController::class, 'show'])->whereNumber('batchId')->name('hardware.receive.show')
@@ -79,7 +81,7 @@ Route::group(
             [AssetsController::class, 'dueForCheckin']
         )->name('assets.checkins.due')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
-                ->push(trans_choice('general.checkin_due_days', Setting::getSettings()->due_checkin_days, ['days' => Setting::getSettings()->due_checkin_days]), route('assets.audit.due'))
+                ->push(trans('presentation.checkin_page'), route('assets.checkins.due'))
             );
 
         Route::get('{asset}/audit', [AssetsController::class, 'audit'])

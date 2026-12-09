@@ -50,6 +50,7 @@ class AccessoryCheckoutRequest extends ImageUploadRequest
 
         return array_merge(
             [
+                'expected_checkin' => 'nullable|date_format:Y-m-d\TH:i',
                 'assigned_user' => 'required_without_all:assigned_asset,assigned_location|prohibits:assigned_asset,assigned_location|nullable|exists_undeleted:users,id',
                 'assigned_asset' => 'required_without_all:assigned_user,assigned_location|prohibits:assigned_user,assigned_location|nullable|exists_undeleted:assets,id',
                 'assigned_location' => 'required_without_all:assigned_user,assigned_asset|prohibits:assigned_user,assigned_asset|nullable|exists_undeleted:locations,id',

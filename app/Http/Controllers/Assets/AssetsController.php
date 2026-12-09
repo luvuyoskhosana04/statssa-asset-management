@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Assets;
 
+use App\Actions\Assets\BuildCheckinQueueAction;
 use App\Events\CheckoutableCheckedIn;
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
@@ -877,11 +878,11 @@ class AssetsController extends Controller
         return view('hardware/audit-due');
     }
 
-    public function dueForCheckin()
+    public function dueForCheckin(Request $request): View
     {
         $this->authorize('checkin', Asset::class);
 
-        return view('hardware/checkin-due');
+        return view('hardware/checkin-due', BuildCheckinQueueAction::run($request, Setting::getSettings()));
     }
 
     public function audit(Asset $asset): View|RedirectResponse

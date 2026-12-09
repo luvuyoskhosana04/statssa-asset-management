@@ -102,6 +102,11 @@ Route::middleware(['web', 'auth', 'authorize:superuser'])->prefix('oauth')->grou
 });
 
 Route::group(['middleware' => 'auth'], function () {
+    Route::post('session/activity', App\Http\Controllers\Auth\SessionActivityController::class)
+        ->name('session.activity');
+    Route::post('office-filter', [App\Http\Controllers\OfficeFilterController::class, 'update'])
+        ->name('office-filter.update');
+
     /*
     * Calendar (unified view across every HasCalendarEvents source).
     * Companion API endpoint lives at /api/v1/calendar/events.

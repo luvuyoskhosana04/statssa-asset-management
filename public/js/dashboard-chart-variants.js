@@ -83,7 +83,7 @@
     }
 
     function render(name, source, financial, copy, options = {}) {
-        var type = {categories: 'donut', locations: 'donut', cost_location: 'cost-bars', cost_manufacturer: 'cost-bars', cost_department: 'cost-bars'}[name];
+        var type = {categories: 'donut', locations: 'donut', cost_manufacturer: 'cost-bars', cost_department: 'cost-bars'}[name];
         if (!type) return false;
         var card = document.querySelector('[data-insight-chart="' + name + '"]'); if (!card) return true;
         var body = card.querySelector('.insight-bars'), expand = card.querySelector('.insight-expand'), data = composition(source, financial);

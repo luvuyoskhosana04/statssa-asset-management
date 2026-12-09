@@ -16,10 +16,6 @@ body.ui-refresh .bulk-session :is(.bulk-fields,.bulk-default-fields) .form-group
 .bulk-session .bulk-context-options{border-top:1px solid var(--ui-line);margin-top:14px;padding-top:4px;font-size:12px}
 .bulk-session .bulk-context-options>summary{padding:10px 32px 10px 0;font-weight:500;cursor:pointer}
 .bulk-session .bulk-context-options .form-group{margin-top:10px!important}
-.bulk-session .bulk-stock-scope{margin:16px 0;border:1px solid var(--ui-line);border-radius:14px;font-size:12px}
-.bulk-session .bulk-stock-scope>summary{padding:13px 40px 13px 14px;cursor:pointer;font-weight:600;display:flex;gap:12px;flex-wrap:wrap}
-.bulk-session #bulk-source-summary{font-weight:400;color:var(--ui-muted);overflow-wrap:anywhere}
-.bulk-session .bulk-scope-fields{padding:0 14px 14px}
 .bulk-session .bulk-source-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .bulk-session .bulk-source-controls>label{font-size:12px;margin:0;width:100%}
 .bulk-session .bulk-source-controls>select{width:160px}
@@ -38,6 +34,11 @@ body.ui-refresh .bulk-session .bulk-scanner>.btn{height:46px!important;min-heigh
 .bulk-session .bulk-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .bulk-session h3{font-size:14px;font-weight:600;margin:0}
 .bulk-session .bulk-picker-heading>input{width:200px;max-width:100%}
+body.ui-refresh .bulk-session .bulk-picker-heading>.ui-search-disclosure{margin-inline-start:auto;border-color:var(--ui-field-edge)!important;background:var(--ui-surface)!important}
+body.ui-refresh .bulk-session .bulk-picker-heading>.ui-search-disclosure:not(.is-search-open)>input{display:none!important}
+body.ui-refresh .bulk-session .bulk-picker-heading>.ui-search-disclosure.is-search-open>input{padding-inline:12px!important}
+body.ui-refresh .bulk-session .bulk-picker-heading .ui-search-toggle{color:var(--ui-ink)!important}
+body.ui-refresh .bulk-session .bulk-picker-heading .ui-search-toggle i{font-size:16px;text-align:center}
 .bulk-session .bulk-stock-table{max-height:390px;overflow:auto;overscroll-behavior:contain;margin-top:12px}
 .bulk-session .bulk-stock-table table{min-width:480px;width:100%;margin:0}
 .bulk-session .bulk-stock-table thead{position:sticky;top:0;z-index:1;background:var(--ui-surface)}

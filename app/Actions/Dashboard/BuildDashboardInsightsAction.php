@@ -12,6 +12,7 @@ use App\Support\DashboardAssetFilters;
 use App\Support\DashboardAttention;
 use App\Support\DashboardLocationProvinces;
 use App\Support\LowStock;
+use App\Support\OfficeFilter;
 use Illuminate\Support\Facades\Gate;
 
 class BuildDashboardInsightsAction
@@ -34,7 +35,7 @@ class BuildDashboardInsightsAction
                 ->addDays(CheckoutAcknowledgements::deadlineDays())->toDateString(),
         ];
         if (Gate::allows('view', User::class)) {
-            $offboarding = DashboardAttention::people(User::query(), $start)
+            $offboarding = DashboardAttention::people(OfficeFilter::apply(User::query(), 'users.location_id'), $start)
                 ->selectRaw('COUNT(*) AS total, MIN(users.end_date) AS next_end_date')->first();
             $data['offboarding'] = (int) $offboarding->total;
             $data['next_offboarding_date'] = $offboarding->next_end_date;
@@ -44,10 +45,11 @@ class BuildDashboardInsightsAction
             return $data;
         }
 
-        $active = Asset::notArchived();
-        $due = DashboardAttention::assets(Asset::query(), 'ReturnsDue', $start);
-        $overdue = DashboardAttention::assets(Asset::query(), 'ReturnsOverdue', $start);
-        $warranties = DashboardAttention::assets(Asset::query(), 'ExpiringWarranties', $start);
+        $officeAssets = OfficeFilter::apply(Asset::query(), 'assets.location_id');
+        $active = (clone $officeAssets)->notArchived();
+        $due = DashboardAttention::assets(clone $officeAssets, 'ReturnsDue', $start);
+        $overdue = DashboardAttention::assets(clone $officeAssets, 'ReturnsOverdue', $start);
+        $warranties = DashboardAttention::assets(clone $officeAssets, 'ExpiringWarranties', $start);
         $total = (clone $active)->count();
         $deployed = (clone $active)->where('assigned_to', '>', 0)->count();
         [$statusExpression, $statusBindings] = DashboardAssetFilters::statusExpression();
@@ -84,7 +86,7 @@ class BuildDashboardInsightsAction
             'next_warranty_expiry' => $expiringWarranties->min('warranty_expires')?->toDateString(),
             'due_value' => self::assetValues($due),
             'warranty_value' => self::assetValues($warranties),
-            'total' => $total, 'archived' => Asset::archived()->count(), 'deployed' => $deployed, 'statuses' => $statuses,
+            'total' => $total, 'archived' => (clone $officeAssets)->archived()->count(), 'deployed' => $deployed, 'statuses' => $statuses,
             'categories' => $byCategory, 'locations' => $locations,
             'costs' => self::purchaseCosts(),
         ];
@@ -104,7 +106,7 @@ class BuildDashboardInsightsAction
         if (Gate::allows('view', License::class)) {
             $relations['directLicenses as outstanding_licenses'] = fn ($query) => $query->whereNull('licenses.deleted_at');
         }
-        $people = User::withTrashed()->select(['users.id', 'first_name', 'last_name', 'display_name', 'end_date'])->where(function ($query) {
+        $people = OfficeFilter::apply(User::withTrashed(), 'users.location_id')->select(['users.id', 'first_name', 'last_name', 'display_name', 'end_date'])->where(function ($query) {
             $query->where('end_date', '<=', today())->orWhere('activated', false)->orWhereNotNull('users.deleted_at');
         })->withCount($relations)->get()->filter(function ($user) {
             return ($user->outstanding_assets ?? 0) + ($user->outstanding_accessories ?? 0) + ($user->outstanding_licenses ?? 0) > 0;
@@ -149,7 +151,7 @@ class BuildDashboardInsightsAction
 
     private static function purchaseCosts(): array
     {
-        $query = DashboardAssetFilters::valuedAssets(Asset::notArchived());
+        $query = DashboardAssetFilters::valuedAssets(OfficeFilter::apply(Asset::notArchived(), 'assets.location_id'));
         $currency = DashboardAssetFilters::CURRENCY;
         $bindings = DashboardAssetFilters::currencyBindings();
         $amount = DashboardAssetFilters::AMOUNT;

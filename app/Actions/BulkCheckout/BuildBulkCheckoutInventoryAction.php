@@ -5,6 +5,7 @@ namespace App\Actions\BulkCheckout;
 use App\Models\Accessory;
 use App\Models\Asset;
 use App\Models\User;
+use App\Support\OfficeFilter;
 use Illuminate\Support\Facades\Gate;
 
 class BuildBulkCheckoutInventoryAction
@@ -17,6 +18,9 @@ class BuildBulkCheckoutInventoryAction
                 continue;
             }
             $query = $class::query();
+            if (! empty($input['browse']) && empty($input['source_location_id'])) {
+                OfficeFilter::apply($query, $kind === 'asset' ? 'assets.location_id' : 'accessories.location_id');
+            }
             if (isset($input[$kind.'_ids'])) {
                 $query->whereIn('id', $input[$kind.'_ids']);
             }
@@ -55,6 +59,8 @@ class BuildBulkCheckoutInventoryAction
                     $q->whereHas('orders', $orderFilter);
                     if ($kind === 'asset') {
                         $q->orWhere($source === 'order' ? 'order_number' : 'supplier_id', $source === 'order' ? ($input['order_number'] ?? '') : ($input['supplier_id'] ?? 0));
+                    } elseif ($source === 'supplier') {
+                        $q->orWhere(fn ($legacy) => $legacy->where('default_supplier_id', $input['supplier_id'] ?? 0)->whereDoesntHave('orderItems'));
                     }
                 });
             }
@@ -66,7 +72,7 @@ class BuildBulkCheckoutInventoryAction
                     continue;
                 }
                 $remaining = $kind === 'asset' ? (int) $item->availableForCheckout() : max(0, $item->numRemaining());
-                if ($kind === 'accessory' && $source !== 'any') {
+                if ($kind === 'accessory' && $source !== 'any' && ($source === 'order' || $item->orderItems()->exists())) {
                     $ordered = $item->orderItems()->whereHas('order', $orderFilter)->sum('qty');
                     $losses = max(0, $item->orderItems()->sum('qty') - $item->qty);
                     // Historical checkouts have no acquisition-lot identifier. Subtract
