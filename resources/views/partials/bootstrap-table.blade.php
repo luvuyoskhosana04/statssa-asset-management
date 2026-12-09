@@ -2518,6 +2518,7 @@
                 var icon_style;
                 var text_help;
                 var status_name = value.name;
+                var operational_status = @json(\App\Support\OperationalAssetStatuses::names()).includes(value.name);
                 var status_meta = {
                   'deployed': '{{ strtolower(trans('general.deployed')) }}',
                   'deployable': '{{ strtolower(trans('admin/hardware/general.deployable')) }}',
@@ -2530,10 +2531,10 @@
                     case 'deployed':
                         text_color = 'blue';
                         icon_style = 'fa-circle';
-                        status_name = @json(trans('general.deployed'));
+                        status_name = operational_status ? value.name : @json(trans('general.deployed'));
                         // Keep exceptional conditions visible, but do not describe an
                         // assigned, deployable asset as simultaneously ready to deploy.
-                        text_help = value.status_type && value.status_type !== 'deployable'
+                        text_help = !operational_status && value.status_type && value.status_type !== 'deployable'
                             ? '<span class="text-muted">(' + value.name + ')</span>' : '';
                     break;
                     case 'deployable':
@@ -2552,10 +2553,10 @@
                         text_help = '';
                 }
 
-                var status_url = value.status_meta === 'deployed' && destination === 'statuslabels'
+                var status_url = value.status_meta === 'deployed' && !operational_status && destination === 'statuslabels'
                     ? @json(url('hardware?status_type=Deployed'))
                     : '{{ config('app.url') }}/' + destination + '/' + value.id;
-                return '<nobr><a href="' + status_url + '" data-tooltip="true" title="'+ status_meta[value.status_meta] + '"> <i class="fa ' + icon_style + ' text-' + text_color + '"></i> ' + status_name + ' ' + text_help + ' </a> </nobr>';
+                return '<span class="asset-status-display"><a href="' + status_url + '" data-tooltip="true" title="'+ status_meta[value.status_meta] + '"><i class="fa ' + icon_style + ' text-' + text_color + '"></i><span>' + status_name + ' ' + text_help + '</span></a></span>';
             } else if ((value) && (value.name)) {
 
                 // Add some overrides for any funny urls we have
@@ -2882,7 +2883,7 @@
         // Sourced from the transformer via IconHelper so the icon
         // stays consistent with the rest of the app's per-type
         // iconography. Sits INSIDE the anchor to match how the
-        // rest of Snipe-IT renders icon+text links.
+        // rest of Stats SA Asset Management renders icon+text links.
         var icon = row.requestable.icon
             ? '<i class="' + row.requestable.icon + ' fa-fw" aria-hidden="true" title="' + (row.requestable.type || '') + '"></i> '
             : '';
@@ -4240,16 +4241,19 @@
 
         $("[name='clearSearch']").click(function () {
 
-            // This hacks around a stupid issue in BS tables where the search text would get remembered for way too long even after it was cleared
-            for (storedSearch in localStorage) {
-                if (storedSearch.endsWith('.bs.table.searchText')) {
-                    localStorage.removeItem(storedSearch);
-                }
+            // Clear only this table's saved query. The previous handler cleared
+            // every table's storage and inputs, including unrelated tables.
+            var $toolbar = $(this).closest('.fixed-table-toolbar');
+            var $input = $(this).closest('.search').find('input.search-input');
+            var $table = $('table.snipe-table').filter(function () {
+                var instance = $(this).data('bootstrap.table');
+                return instance && instance.$toolbar && instance.$toolbar[0] === $toolbar[0];
+            }).first();
+            var tableKey = $table.data('cookie-id-table');
+            if (tableKey) {
+                try { localStorage.removeItem(tableKey + '.bs.table.searchText'); } catch (error) {}
             }
-
-            $('.search-input').each(function (index, element) {
-                $(element).val('');
-            });
+            $input.val('').trigger('input');
         });
 
         $('.search button[name=clearSearch]').click(searchboxHighlighter);

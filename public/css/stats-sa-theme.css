@@ -127,9 +127,13 @@ body.ui-refresh {
 .ui-refresh .summary-cards .dashboard.small-box .icon {background:var(--ui-alt);color:var(--ui-muted)}
 .ui-refresh .summary-cards>div>a {border-radius:12px}
 .ui-refresh .summary-cards a:hover .dashboard.small-box {border-color:var(--ui-accent)}
-/* The official logo is kept intact on a white plate in both themes. */
-.ui-refresh .stats-sa-wordmark {background:#fff;padding:3px 8px;border-radius:4px;min-width:0}
-.ui-refresh .stats-sa-wordmark .navbar-brand-img {width:132px;height:auto;max-height:50px;object-fit:contain;padding:0;background:transparent}
+/* Use the original transparent artwork. Only the lettering and rule change
+   colour in dark mode; the crest is always rendered from the original image. */
+.ui-refresh .stats-sa-wordmark {position:relative;display:block;background:transparent;padding:0;border-radius:0;min-width:0;line-height:0;max-width:100%}
+.ui-refresh .stats-sa-wordmark .navbar-brand-img {display:block;width:clamp(126px,11vw,152px);max-width:100%;height:auto;max-height:58px;object-fit:contain;padding:0;background:transparent}
+.ui-refresh .stats-sa-wordmark::after {content:"";display:none;position:absolute;inset:0;pointer-events:none;background:#fff;clip-path:inset(0 0 0 31%);-webkit-mask:url('../img/stats-sa-logo.png') center/contain no-repeat;mask:url('../img/stats-sa-logo.png') center/contain no-repeat}
+[data-theme="dark"] .ui-refresh .stats-sa-wordmark .navbar-brand-img {clip-path:inset(0 69% 0 0)}
+[data-theme="dark"] .ui-refresh .stats-sa-wordmark::after {display:block}
 .ui-refresh .main-header .navbar {box-shadow:0 2px 12px rgba(0,0,0,.025)}
 .ui-refresh .sidebar-menu>li.active>a,
 .ui-refresh .sidebar-menu .treeview-menu>li.active>a {color:var(--ui-accent)!important;background:var(--ui-selection)!important}
@@ -667,7 +671,7 @@ body.ui-refresh{--ui-delete-ink:#b4232a;--ui-delete-bg:#fbe4e5;--ui-delete-hover
 .ui-refresh .btn-danger:not(:disabled):not(.disabled):active{background:var(--ui-delete-pressed)!important}
 
 /* A lighter selection tint identifies the row under the pointer at every nav level. */
-body.ui-refresh {--ui-nav-hover-bg:color-mix(in srgb,var(--ui-brand-green-soft) 75%,var(--ui-surface));}
+body.ui-refresh {--ui-nav-hover-bg:color-mix(in srgb,var(--ui-brand-green-soft) 30%,var(--ui-surface));}
 .ui-refresh .main-sidebar .sidebar-menu>li:not(.active)>a:is(:hover,:focus-visible),
 .ui-refresh .main-sidebar .sidebar-menu>li.menu-open:not(.active)>a,
 .ui-refresh .main-sidebar .sidebar-menu .treeview-menu>li:not(.active)>:is(a,button):is(:hover,:focus-visible),
@@ -685,8 +689,21 @@ body.ui-refresh {--ui-nav-hover-bg:color-mix(in srgb,var(--ui-brand-green-soft) 
 .ui-refresh .main-sidebar .treeview-menu :is(a,button)>:is(i,svg,span[class*="fa-"]):not(.pull-right):not(.fa-angle-left):not(.fa-angle-right):not(.fa-chevron-left):not(.fa-chevron-right):not(.fa-caret-left):not(.fa-caret-right),
 .ui-refresh .asset-nav-panel .asset-nav-links :is(a,button)>:is(i,svg,span[class*="fa-"]):not(.pull-right):not(.fa-angle-left):not(.fa-angle-right):not(.fa-chevron-left):not(.fa-chevron-right):not(.fa-caret-left):not(.fa-caret-right) {display:none!important;}
 
-/* Emphasise the total asset count with a vivid brand gold accent. */
-.ui-refresh .sidebar-menu .asset-nav-groups>li>a.asset-nav-trigger[aria-controls="asset-nav-status"]>.badge{background:#a95310!important;color:#fff!important;font-size:13px!important;font-weight:700!important;line-height:1.3!important;padding:4px 8px!important;min-width:42px;font-variant-numeric:tabular-nums;letter-spacing:.2px;opacity:1!important;filter:none!important}
+/* Neutral frosted material keeps the inventory count readable without an accent fill. */
+.ui-refresh .sidebar-menu .asset-nav-groups>li>a.asset-nav-trigger[aria-controls="asset-nav-status"]>.badge{
+    --nav-count-glass:rgba(255,255,255,.78);
+    background:var(--nav-count-glass)!important;color:var(--ui-ink)!important;
+    border:1px solid rgba(128,128,128,.22);border-radius:999px!important;
+    -webkit-backdrop-filter:blur(12px) saturate(0);backdrop-filter:blur(12px) saturate(0);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 3px rgba(0,0,0,.06);
+    font-size:13px!important;font-weight:650!important;line-height:1.3!important;
+    padding:4px 9px!important;min-width:42px;font-variant-numeric:tabular-nums;
+    letter-spacing:.2px;opacity:1!important;filter:none!important;
+}
+[data-theme=dark] .ui-refresh .sidebar-menu .asset-nav-groups>li>a.asset-nav-trigger[aria-controls="asset-nav-status"]>.badge{
+    --nav-count-glass:rgba(55,55,57,.86);
+    border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 1px 3px rgba(0,0,0,.12);
+}
 
 /* Shared workflow progress: muted completed ticks, prominent current step. */
 .ui-refresh .form-stepper:not(.form-section-nav) .stepper-item.is-current .stepper-marker{background:var(--ui-primary-button,#996735);border-color:var(--ui-primary-button,#996735);color:#fff;box-shadow:0 0 0 4px var(--ui-focus)}
@@ -846,3 +863,313 @@ body .input-group.ui-inset-group>.ui-field-shell>.ui-field-control{float:none!im
 
 /* Slightly shorter footer actions retain a comfortable click target. */
 body.ui-refresh form:has(.ui-field-shell) :is(.box-footer,.project-issue-footer,.form-actions-footer,.modal-footer) .btn,body.ui-refresh form :is(.box-footer,.project-issue-footer,.form-actions-footer,.modal-footer) .btn{min-height:56px!important;padding-top:8px!important;padding-bottom:8px!important}
+
+/* Native date fields share the same large Select action as calendar widgets. */
+.ui-field-shell.can-open-date-picker input.ui-field-control::-webkit-calendar-picker-indicator{display:none}
+body .ui-field-shell.has-native-date-action input.ui-field-control{padding-right:112px!important}
+body.ui-refresh form .ui-field-shell .ui-field-add-button:disabled{cursor:not-allowed;opacity:.55}
+
+@media(max-width:767px){body.ui-refresh .column-filter-panel{left:12px!important;right:12px!important;width:auto!important;max-width:calc(100vw - 24px)}}
+
+/* Column menus provide sorting without repeated arrow icons in table headers. */
+body.ui-refresh table :is(thead,tfoot) .th-inner.sortable{background-image:none!important;padding-right:14px!important}
+
+/* A soft start and settled stop for the sidebar and its nested navigation. */
+@media(prefers-reduced-motion:no-preference){
+ body.ui-refresh .main-sidebar{transition:transform 560ms cubic-bezier(.32,0,.2,1),width 560ms cubic-bezier(.32,0,.2,1)}
+ body.ui-refresh :is(.content-wrapper,.main-footer){transition:transform 560ms cubic-bezier(.32,0,.2,1),margin 560ms cubic-bezier(.32,0,.2,1)}
+ body.ui-refresh .main-header .navbar{transition:margin 560ms cubic-bezier(.32,0,.2,1)}
+ body.ui-refresh .sidebar-menu :is(a,button){transition:background-color 220ms ease,color 220ms ease}
+ body.ui-refresh .sidebar-menu :is(.fa-angle-left,.asset-nav-chevron){transition:transform 420ms cubic-bezier(.32,0,.2,1)}
+}
+body.ui-refresh .asset-nav-panel.is-nav-closing{pointer-events:none}
+
+/* Expanded navigation groups have a stronger label and a quiet shared surface. */
+body.ui-refresh .main-sidebar .sidebar-menu li.treeview.menu-open>a{font-weight:650;color:var(--ui-brand-green,var(--ui-ink))!important}
+body.ui-refresh .main-sidebar .treeview.menu-open>.treeview-menu{background:color-mix(in srgb,var(--ui-brand-green-soft) 28%,var(--ui-surface));border-radius:8px}
+body.ui-refresh .main-sidebar .treeview.menu-open>.treeview-menu>li>:is(a,button){font-weight:500;color:var(--ui-ink)!important}
+body.ui-refresh .main-sidebar .treeview-menu>li>.asset-nav-trigger[aria-expanded=true]{background:var(--ui-brand-green-soft)!important;color:var(--ui-brand-green)!important;font-weight:650}
+body.ui-refresh .asset-nav-panel .asset-nav-title{color:var(--ui-brand-green);font-weight:650}
+body.ui-refresh .asset-nav-panel .asset-nav-links>li>a{color:var(--ui-ink);font-weight:500}
+body.ui-refresh .main-sidebar .treeview-menu>li.active>:is(a,button),body.ui-refresh .asset-nav-panel .asset-nav-links>li.active>a{font-weight:650}
+
+/* Higher-contrast labels make submenu options easier to read. */
+body.ui-refresh{--ui-nav-substep-ink:#202923}
+[data-theme=dark] body.ui-refresh{--ui-nav-substep-ink:#f0f3ef}
+body.ui-refresh .main-sidebar .treeview.menu-open>.treeview-menu>li>:is(a,button),body.ui-refresh .asset-nav-panel .asset-nav-links>li>a{color:var(--ui-nav-substep-ink)!important}
+
+/* Current assignments are contextual detail beneath the full-width recipient step. */
+body.ui-refresh .bulk-current-assignments{margin:28px 0 8px;border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-alt)}
+body.ui-refresh .bulk-current-assignments>summary{min-height:48px;padding:14px 18px;color:var(--ui-ink);font-weight:600;cursor:pointer}
+body.ui-refresh .bulk-current-assignments>summary:focus-visible{outline:2px solid var(--ui-primary-button);outline-offset:3px;border-radius:8px}
+body.ui-refresh .bulk-current-assignments-body{padding:0 18px 16px}
+body.ui-refresh .bulk-current-assignments .box{margin:0;border:0;box-shadow:none;background:transparent}
+body.ui-refresh .bulk-current-assignments .box-header{padding:12px 0}
+body.ui-refresh .bulk-current-assignments .box-body{padding:12px 0 0;min-height:0}
+
+/* Shared forms use a readable field column inside full-width cards. */
+body.ui-refresh .form-ui-ready.form-horizontal .form-group.form-ui-row,
+body.ui-refresh .form-ui-ready.form-horizontal .form-ui-checkrow,
+body.ui-refresh .form-ui-ready .form-field-guidance,
+body.ui-refresh .form-ui-ready .form-error-summary{max-width:800px;width:100%}
+body.ui-refresh .form-ui-ready .ui-field-shell input[type=number]{max-width:none}
+body.ui-refresh .content details>summary{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding-inline-end:48px;list-style:none;cursor:pointer}
+body.ui-refresh .content details>summary::-webkit-details-marker{display:none}
+body.ui-refresh .content details>summary::marker{content:""}
+body.ui-refresh .content details>summary::after{content:"";position:absolute;inset-inline-end:20px;top:50%;width:9px;height:9px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);transition:transform 220ms ease;pointer-events:none}
+body.ui-refresh .content details[open]>summary::after{transform:translateY(-25%) rotate(225deg)}
+body.ui-refresh .content .permission-section>summary::before{content:none}
+body.ui-refresh .content details>summary:focus-visible{outline:2px solid var(--ui-primary-button);outline-offset:3px;border-radius:8px}
+@media(prefers-reduced-motion:reduce){body.ui-refresh .content details>summary::after{transition:none}}
+
+/* Collapsed navigation uses the same roomy disclosure cards as its children. */
+body.ui-refresh .sidebar-flyout-title{display:none}
+@media(min-width:768px){
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu{overflow:visible!important}
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview>a>span{display:none!important}
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview>.treeview-menu{display:none!important;position:absolute!important;left:calc(100% + 8px);top:0;width:280px;margin:0;padding:14px;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-surface)!important;box-shadow:var(--ui-float-shadow);overflow-y:auto;overscroll-behavior:contain;white-space:normal;z-index:1040}
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview:hover>.treeview-menu{display:none!important}
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview:is(.nav-user-open,.nav-root-closing)>.treeview-menu{display:block!important}
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview>.treeview-menu::before{content:none}
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-flyout-title{display:block;margin:0 0 8px;padding:2px 8px 10px;border-bottom:1px solid var(--ui-line);font-size:14px;font-weight:650;line-height:1.5;color:var(--ui-brand-green)}
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>.treeview>.treeview-menu>li>:is(a,button){display:flex;align-items:center;gap:10px;min-height:44px;width:100%;padding:10px 8px;border-radius:8px;font-size:14px;line-height:1.45;color:var(--ui-nav-substep-ink);white-space:normal;text-align:start}
+ body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>.treeview>.treeview-menu>li>:is(a,button):focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
+ [dir=rtl] body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview>.treeview-menu{left:auto;right:calc(100% + 8px)}
+}
+
+/* A passing hover stays lighter than the current page, at every submenu level. */
+body.ui-refresh .main-sidebar .treeview-menu>li:not(.active)>.asset-nav-trigger[aria-expanded=true]{background:var(--ui-nav-hover-bg)!important;font-weight:500}
+body.ui-refresh .main-sidebar .sidebar-menu>.treeview>.treeview-menu>li.active>:is(a,button),
+body.ui-refresh .asset-nav-panel .asset-nav-links>li.active>a{background:var(--ui-brand-green-soft)!important;box-shadow:inset 3px 0 var(--ui-brand-green-edge);font-weight:650}
+[dir=rtl] body.ui-refresh .main-sidebar .treeview-menu>li.active>:is(a,button),
+[dir=rtl] body.ui-refresh .asset-nav-panel .asset-nav-links>li.active>a{box-shadow:inset -3px 0 var(--ui-brand-green-edge)}
+
+/* Expanded, collapsed and nested navigation share the same state hierarchy. */
+body.ui-refresh .main-sidebar .sidebar-menu .treeview-menu>li:not(.active)>:is(a,button):is(:hover,:focus-visible,[aria-expanded=true]){background:var(--ui-nav-hover-bg)!important;color:var(--ui-brand-green)!important;box-shadow:none;font-weight:500}
+body.ui-refresh .main-sidebar .sidebar-menu .treeview-menu>li.active>:is(a,button){background:var(--ui-brand-green-soft)!important;color:var(--ui-brand-green)!important;box-shadow:inset 3px 0 var(--ui-brand-green-edge);font-weight:650}
+[dir=rtl] body.ui-refresh .main-sidebar .sidebar-menu .treeview-menu>li.active>:is(a,button){box-shadow:inset -3px 0 var(--ui-brand-green-edge)}
+
+/* Group rows use tint and weight; the edge accent belongs to selected children. */
+body.ui-refresh .main-sidebar .sidebar-menu .treeview-menu>li.asset-nav-group.active>.asset-nav-trigger{box-shadow:none!important}
+
+/* Form workspaces span the page; supporting information follows in disclosures. */
+body.ui-refresh .ui-page-layout:has(> .ui-page-column form.form-horizontal)>.ui-page-column,
+body.ui-refresh .content .row>[class*="col-"]:has(>form.form-horizontal){float:none;width:100%;margin-inline:0}
+body.ui-refresh .form-support-disclosure{margin:0 0 20px;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-surface)}
+body.ui-refresh .form-support-disclosure>summary{padding:16px 48px 16px 20px;color:var(--ui-ink);font-weight:600;min-height:52px}
+body.ui-refresh .form-support-body{padding:0 20px 20px}
+body.ui-refresh .form-support-body>.box{margin:0;border:0;box-shadow:none}
+body.ui-refresh .form-support-disclosure:has(>.form-support-body>.box[style*="display: none"]){display:none}
+
+/* Group flyouts already contain their title; suppress the legacy hover label. */
+@media(min-width:768px){
+ body.ui-refresh.sidebar-mini.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview:is(:hover,:focus-within)>a>span{display:none!important}
+}
+
+/* Shared table toolbars prioritise search and create; secondary controls are grouped. */
+body.ui-refresh .table-toolbar-grouped>.columns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+body.ui-refresh .table-control-group[hidden]{display:none!important}
+body.ui-refresh .table-control-group>summary{min-height:44px;height:44px;padding:10px 38px 10px 14px;font-size:13px;white-space:nowrap;border-radius:8px!important}
+body.ui-refresh .table-control-panel{min-width:260px;max-width:calc(100vw - 32px);padding:10px;gap:4px;z-index:1045}
+body.ui-refresh .table-control-panel .presentation-views{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:0 0 8px;padding:4px 4px 12px;border-bottom:1px solid var(--ui-line);white-space:normal}
+body.ui-refresh .table-control-panel .presentation-views select{width:100%;min-width:0;max-width:none;min-height:44px;height:44px}
+body.ui-refresh .table-control-panel .presentation-views label{font-size:12px}
+body.ui-refresh .fixed-table-toolbar .table-control-panel>.btn,
+body.ui-refresh .fixed-table-toolbar .table-control-panel>.btn-group>.btn{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:44px;height:auto;border:0!important;border-radius:6px!important;background:transparent!important;color:var(--ui-ink)!important;text-align:start;font-size:13px;padding:10px 12px}
+body.ui-refresh .table-control-panel>.btn-group{display:flex;flex-direction:column;float:none;width:100%;margin:0}
+body.ui-refresh .table-control-panel .dropdown-menu{position:static;float:none;min-width:0;width:100%;max-height:280px;overflow:auto;box-shadow:none;border:0;margin:0;padding:4px 0;background:var(--ui-alt)}
+body.ui-refresh .table-control-panel .dropdown-menu label{white-space:normal}
+body.ui-refresh .fixed-table-toolbar .table-control-panel .btn:is(:hover,:focus-visible){background:var(--ui-nav-hover-bg)!important}
+body.ui-refresh .fixed-table-toolbar .table-control-panel .btn.btn-selected{background:var(--ui-brand-green-soft)!important;color:var(--ui-brand-green)!important}
+body.ui-refresh .table-group-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;padding:2px 5px;border-radius:10px;background:var(--ui-brand-green-soft);color:var(--ui-brand-green);font-size:11px}
+body.ui-refresh .table-group-count[hidden]{display:none}
+@media(max-width:767px){body.ui-refresh .table-toolbar-grouped>.search{flex:1 1 100%;max-width:none;margin:0}body.ui-refresh .table-toolbar-grouped>.columns{width:100%;justify-content:flex-end}body.ui-refresh .table-control-panel{min-width:240px}}
+
+body.ui-refresh #main .table-control-panel .btn{border:0!important;box-shadow:none!important}
+body.ui-refresh .table-control-panel{overflow:auto;overscroll-behavior:contain}
+
+/* Shared matte glass for navigation, using the current Stats SA theme. */
+body.ui-refresh{
+    --ui-glass-nav:color-mix(in srgb,var(--ui-nav) 83%,transparent);
+    --ui-glass-panel:color-mix(in srgb,var(--ui-surface) 86%,transparent);
+    --ui-glass-header:color-mix(in srgb,var(--ui-header) 89%,transparent);
+    --ui-glass-tint:color-mix(in srgb,var(--ui-brand-green-soft) 28%,transparent);
+    --ui-glass-edge:color-mix(in srgb,var(--ui-ink) 10%,transparent);
+    --ui-glass-light:color-mix(in srgb,var(--ui-surface) 65%,transparent);
+}
+[data-theme=dark] body.ui-refresh{
+    --ui-glass-nav:color-mix(in srgb,var(--ui-nav) 90%,transparent);
+    --ui-glass-panel:color-mix(in srgb,var(--ui-surface) 91%,transparent);
+    --ui-glass-header:color-mix(in srgb,var(--ui-header) 92%,transparent);
+    --ui-glass-tint:color-mix(in srgb,var(--ui-brand-green-soft) 20%,transparent);
+    --ui-glass-edge:color-mix(in srgb,var(--ui-ink) 13%,transparent);
+    --ui-glass-light:color-mix(in srgb,var(--ui-ink) 5%,transparent);
+}
+body.ui-refresh .main-sidebar{
+    background:transparent!important;
+    border-inline-end:1px solid var(--ui-glass-edge);
+    box-shadow:inset -1px 0 var(--ui-glass-light),4px 0 20px color-mix(in srgb,var(--ui-ink) 3%,transparent);
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+}
+body.ui-refresh .main-sidebar>.sidebar{background:transparent!important}
+body.ui-refresh .main-header .navbar{
+    background:linear-gradient(100deg,var(--ui-glass-tint),transparent 60%),var(--ui-glass-header)!important;
+    border-bottom-color:var(--ui-glass-edge);
+    box-shadow:inset 0 -1px var(--ui-glass-light),0 2px 14px color-mix(in srgb,var(--ui-ink) 3%,transparent);
+    -webkit-backdrop-filter:blur(24px) saturate(115%);
+    backdrop-filter:blur(24px) saturate(115%);
+}
+body.ui-refresh .main-sidebar .treeview.menu-open>.treeview-menu{
+    background:color-mix(in srgb,var(--ui-brand-green-soft) 30%,transparent)!important;
+}
+body.ui-refresh .asset-nav-panel.asset-nav-floating,
+body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview>.treeview-menu{
+    background:linear-gradient(145deg,var(--ui-glass-tint),transparent 65%),var(--ui-glass-panel)!important;
+    border:1px solid var(--ui-glass-edge);
+    box-shadow:inset 0 1px var(--ui-glass-light),var(--ui-float-shadow);
+    -webkit-backdrop-filter:blur(24px) saturate(115%);
+    backdrop-filter:blur(24px) saturate(115%);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    body.ui-refresh :is(.main-sidebar,.main-header .navbar,.asset-nav-panel.asset-nav-floating),
+    body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview>.treeview-menu{background:var(--ui-surface)!important}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+    body.ui-refresh :is(.main-sidebar,.main-header .navbar,.asset-nav-panel.asset-nav-floating),
+    body.ui-refresh.sidebar-collapse .main-sidebar .sidebar-menu>li.treeview>.treeview-menu{
+        background:var(--ui-surface)!important;
+        -webkit-backdrop-filter:none!important;
+        backdrop-filter:none!important;
+        box-shadow:none;
+    }
+}
+/* Put the rail's filter on its own layer. A filtered ancestor would prevent
+   collapsed flyouts from sampling and blurring the page behind the rail. */
+body.ui-refresh .main-sidebar::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background:linear-gradient(155deg,var(--ui-glass-tint),transparent 65%),var(--ui-glass-nav);
+    -webkit-backdrop-filter:blur(24px) saturate(115%);
+    backdrop-filter:blur(24px) saturate(115%);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    body.ui-refresh .main-sidebar::before{background:var(--ui-surface)}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+    body.ui-refresh .main-sidebar::before{
+        background:var(--ui-surface);
+        -webkit-backdrop-filter:none!important;
+        backdrop-filter:none!important;
+    }
+}
+
+/* Search grows left over unused header space while its trigger stays fixed. */
+body.ui-refresh .main-header .navbar-custom-menu>.navbar-nav>.header-lookup-slot{display:block!important;position:relative;flex:0 0 44px!important;width:44px;height:62px;order:0!important;padding:0!important}
+body.ui-refresh .main-header .header-lookup-slot .header-lookup-form{position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);width:var(--lookup-open-width,300px);max-width:none;margin:0!important;padding:0!important;float:none!important;border:0!important;z-index:3;transition:width 440ms cubic-bezier(.22,1,.36,1)}
+body.ui-refresh .main-header .header-lookup-slot .header-lookup-form.is-collapsed{width:44px}
+body.ui-refresh .main-header .header-lookup-form .header-asset-search{width:100%!important;height:44px!important;min-height:44px;padding:0!important;border-radius:10px;box-sizing:border-box}
+body.ui-refresh .main-header .header-lookup-form.is-collapsed .header-asset-search{background:transparent!important;border-color:transparent!important}
+body.ui-refresh .main-header .header-lookup-form #tagSearch{opacity:1;visibility:visible;transition:opacity 180ms ease 90ms;padding:8px 12px;min-width:0}
+body.ui-refresh .main-header .header-lookup-form.is-collapsed #tagSearch{opacity:0;visibility:hidden;pointer-events:none;padding-inline:0;transition:opacity 100ms ease,visibility 0s linear 100ms}
+body.ui-refresh .main-header .header-lookup-form #topSearchButton{width:42px;min-width:42px;padding:0!important;flex-shrink:0}
+body.ui-refresh .main-header .header-lookup-form.is-collapsed #topSearchButton{background:transparent!important;border-inline-start-color:transparent!important}
+body.ui-refresh .main-header .header-lookup-form #topSearchButton:focus-visible{outline:2px solid var(--ui-focus-ring)!important;outline-offset:-3px!important;border-radius:8px}
+@media(max-width:767px){body.ui-refresh .main-header .navbar-custom-menu>.navbar-nav>.header-lookup-slot{height:54px}}
+@media(prefers-reduced-motion:reduce){body.ui-refresh .main-header .header-lookup-form,body.ui-refresh .main-header .header-lookup-form #tagSearch{transition:none!important}}
+
+/* Root navigation uses the same pill silhouette in every interaction state. */
+body.ui-refresh .main-sidebar .sidebar-menu>li>a{border-radius:999px}
+/* One disclosure groups header destinations and creation shortcuts. */
+body.ui-refresh .main-header .header-quick-actions{position:relative;flex:0 0 auto!important}
+body.ui-refresh .main-header .header-quick-actions-trigger{display:flex;align-items:center;justify-content:center;gap:8px;min-height:62px;padding:10px 14px;border:0;border-radius:0;background:transparent;color:var(--ui-ink);font:inherit;white-space:nowrap}
+body.ui-refresh .main-header .header-quick-actions-trigger:is(:hover,:focus-visible){background:var(--ui-alt)}
+body.ui-refresh .main-header .header-quick-actions-trigger:focus-visible{outline:2px solid var(--ui-focus-ring);outline-offset:-4px;border-radius:10px}
+body.ui-refresh .main-header .header-quick-actions-panel{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:1050;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;width:420px;max-width:calc(100vw - 24px);max-height:calc(100dvh - var(--ui-header-height,62px) - 24px);overflow-y:auto;padding:18px;border:1px solid var(--ui-line);border-radius:16px;background:var(--ui-surface);box-shadow:var(--ui-float-shadow,0 12px 36px #0002);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px);transition:opacity 180ms ease,transform 240ms cubic-bezier(.22,1,.36,1),visibility 0s linear 240ms}
+body.ui-refresh .main-header .header-quick-actions::after{content:'';position:absolute;top:100%;left:0;right:0;height:8px}
+body.ui-refresh .main-header .header-quick-actions.is-open .header-quick-actions-panel{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0);transition-delay:0s}
+body.ui-refresh .main-header .quick-actions-group h2{font-size:11px;line-height:1.4;font-weight:650;letter-spacing:.7px;text-transform:uppercase;color:var(--ui-muted);margin:0 0 9px;padding:0 10px}
+body.ui-refresh .main-header .quick-actions-group ul{list-style:none;margin:0;padding:0}
+body.ui-refresh .main-header .quick-actions-group a{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px;border-radius:9px;font-size:13px;line-height:1.4;color:var(--ui-ink);text-decoration:none;white-space:normal}
+body.ui-refresh .main-header .quick-actions-group a:hover{background:var(--ui-alt)}
+body.ui-refresh .main-header .quick-actions-group a:focus-visible{outline:2px solid var(--ui-focus-ring);outline-offset:-2px;background:var(--ui-alt)}
+body.ui-refresh .main-header .quick-actions-group a>i{width:18px;flex-shrink:0;color:var(--ui-muted)}
+@media(max-width:767px){body.ui-refresh .main-header .header-quick-actions-trigger{min-height:54px;padding:8px 6px;font-size:11px;gap:4px}body.ui-refresh .main-header .header-quick-actions-panel{position:fixed;top:calc(var(--ui-header-height,62px) + 6px);left:12px;right:12px;inset-inline-end:12px;width:auto;max-width:none;gap:10px;padding:14px;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){body.ui-refresh .main-header .header-quick-actions-panel{transition:none}}
+
+/* Bridge both flyout columns so crossing the gap does not dismiss the menu. */
+body.ui-refresh .main-header .header-quick-actions.is-open::after{left:auto;right:0;width:min(420px,calc(100vw - 24px));height:10px}
+/* Standalone searches reveal on demand without changing their query state. */
+body.ui-refresh .ui-search-disclosure{display:inline-flex!important;align-items:center;position:relative;flex:0 0 auto!important;vertical-align:middle;width:44px!important;max-width:100%;min-width:0!important;height:44px!important;min-height:44px!important;margin:0; padding:0!important;float:none!important;border:1px solid transparent!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;overflow:hidden;transition:width 440ms cubic-bezier(.22,1,.36,1),border-color 180ms ease}
+body.ui-refresh .ui-search-disclosure::before,body.ui-refresh .ui-search-disclosure::after{display:none!important}
+body.ui-refresh .ui-search-disclosure.is-search-open{width:min(280px,calc(100vw - 48px))!important;border-color:var(--ui-field-edge)!important;background:var(--ui-surface)!important}
+body.ui-refresh .ui-search-disclosure input:not([type="hidden"]){display:block!important;flex:1!important;min-width:0!important;max-width:none!important;width:0!important;height:42px!important;min-height:42px!important;margin:0!important;padding:8px 0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 140ms ease}
+body.ui-refresh .ui-search-disclosure.is-search-open input:not([type="hidden"]){opacity:1;visibility:visible;pointer-events:auto;padding:8px 12px!important;color:var(--ui-ink)}
+body.ui-refresh .ui-search-disclosure>.input-group-btn{display:flex!important;flex:0 0 auto;width:auto!important}
+body.ui-refresh .ui-search-disclosure .ui-search-toggle{display:inline-flex!important;align-items:center;justify-content:center;position:relative;flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;margin:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:var(--ui-ink)!important;box-shadow:none!important}
+body.ui-refresh .ui-search-disclosure .ui-search-toggle:hover{background:var(--ui-alt)!important}
+body.ui-refresh .ui-search-disclosure .ui-search-toggle:focus-visible{outline:2px solid var(--ui-focus-ring)!important;outline-offset:-3px!important}
+body.ui-refresh .ui-search-disclosure .ui-search-toggle i{font-size:15px;line-height:1;width:18px}
+body.ui-refresh .ui-search-disclosure.has-search-query:not(.is-search-open) .ui-search-toggle::after{content:'';position:absolute;right:7px;top:7px;width:5px;height:5px;border-radius:50%;background:var(--ui-accent)}
+body.ui-refresh .ui-search-disclosure [hidden]{display:none!important}
+body.ui-refresh .fixed-table-toolbar .search:has(.ui-search-disclosure){width:auto!important;min-width:0!important;flex:0 0 auto!important;max-width:100%;margin-top:0}
+body.ui-refresh .ui-search-disclosure [name="clearSearch"]{width:36px!important;min-width:36px!important;height:42px!important;min-height:42px!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--ui-muted)!important;margin:0!important;padding:0!important}
+body.ui-refresh .ui-search-disclosure #searchclear{position:static!important;flex:0 0 30px;width:30px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){body.ui-refresh .ui-search-disclosure,body.ui-refresh .ui-search-disclosure input{transition:none!important}}
+
+body.ui-refresh .ui-search-disclosure.is-search-open:focus-within{border-color:var(--ui-focus-ring)!important}
+
+body.ui-refresh .ui-search-disclosure.has-search-clear input[type=search]::-webkit-search-cancel-button{display:none}
+body.ui-refresh .ui-search-disclosure>a{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;min-height:42px!important;height:42px!important;padding:8px 10px;font-size:12px}
+/* A single action-shape token also wins over older component-specific radii. */
+:root{--ui-action-radius:9999px}
+@layer ui-action-shape {
+    :is(body.ui-refresh,body.stats-sa-welcome,body.setup-controls) :is(button,.btn,input[type="button"],input[type="submit"],input[type="reset"],[role="button"],.table-control-group>summary){border-radius:var(--ui-action-radius)!important}
+    body.ui-refresh :is(.sidebar-menu,.asset-nav-panel) .badge{border-radius:var(--ui-action-radius)!important}
+}
+
+/* Shared tab selection follows the Branding settings reference. */
+@layer ui-tab-style {
+ .ui-refresh .content :is(.settings-section-tabs,.nav-tabs,.project-tabs,.receiving-tabs,.dashboard-jump-nav,[role=tablist]){gap:4px!important}
+ .ui-refresh .content .dashboard-jump-nav{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
+ .ui-refresh .content .nav-tabs>li{border-top:0!important}
+ .ui-refresh .content :is(.settings-section-tabs,.project-tabs,.receiving-tabs,.dashboard-jump-nav)>:is(a,[role=tab]),
+ .ui-refresh .content [role=tablist]>[role=tab],
+ .ui-refresh .content :is(.nav-tabs,[role=tablist])>li>a:not(.btn){
+  display:inline-flex!important;align-items:center;justify-content:center;gap:7px;flex-shrink:0;min-height:48px;max-width:100%;padding:13px 12px!important;margin:0!important;
+  border:0!important;border-bottom:2px solid transparent!important;border-radius:9999px!important;background:transparent!important;box-shadow:none!important;
+  color:var(--ui-muted)!important;font-size:13px!important;font-weight:400!important;line-height:1.4;text-decoration:none!important;
+  transition:color .25s ease,border-color .3s ease!important;
+ }
+ .ui-refresh .content :is(.settings-section-tabs,.project-tabs,.receiving-tabs,.dashboard-jump-nav)>:is(a,[role=tab]):hover,
+ .ui-refresh .content [role=tablist]>[role=tab]:hover,
+ .ui-refresh .content :is(.nav-tabs,[role=tablist])>li>a:not(.btn):hover{color:var(--ui-ink)!important;background:transparent!important}
+ .ui-refresh .content :is(.settings-section-tabs,.project-tabs,.receiving-tabs,.dashboard-jump-nav)>:is([aria-selected=true],[aria-current=page],[aria-current=location],.is-current),
+ .ui-refresh .content [role=tablist]>[role=tab][aria-selected=true],
+ .ui-refresh .content :is(.nav-tabs,[role=tablist])>li.active>a:not(.btn),
+ .ui-refresh .content :is(.nav-tabs,[role=tablist])>li>a[aria-selected=true]:not(.btn){border-bottom-color:var(--ui-primary-button,#996735)!important;color:var(--ui-ink)!important;font-weight:600!important;background:transparent!important;box-shadow:none!important}
+ .ui-refresh .content :is(.settings-section-tabs,.project-tabs,.receiving-tabs,.dashboard-jump-nav)>:is(a,[role=tab]):focus-visible,
+ .ui-refresh .content [role=tablist]>[role=tab]:focus-visible,
+ .ui-refresh .content :is(.nav-tabs,[role=tablist])>li>a:not(.btn):focus-visible{outline:2px solid var(--ui-focus-ring)!important;outline-offset:-4px!important}
+ @media(prefers-reduced-motion:reduce){
+  .ui-refresh .content :is(.settings-section-tabs,.project-tabs,.receiving-tabs,.dashboard-jump-nav)>:is(a,[role=tab]),
+  .ui-refresh .content [role=tablist]>[role=tab],
+  .ui-refresh .content :is(.nav-tabs,[role=tablist])>li>a:not(.btn){transition:none!important}
+ }
+}
+
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+ .ui-refresh .sidebar-menu .asset-nav-groups>li>a.asset-nav-trigger[aria-controls="asset-nav-status"]>.badge{background:var(--ui-surface)!important;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .ui-refresh .sidebar-menu .asset-nav-groups>li>a.asset-nav-trigger[aria-controls="asset-nav-status"]>.badge{background:var(--ui-surface)!important}
+}
+
+/* Operational status names remain readable in narrow inventory columns. */
+body.ui-refresh .asset-status-display{display:block;white-space:normal;min-width:110px}
+body.ui-refresh .asset-status-display>a{display:inline-flex;align-items:baseline;gap:7px;white-space:normal;line-height:1.5;max-width:100%}
+body.ui-refresh .asset-status-display>a>i{flex-shrink:0}
+body.ui-refresh .asset-status-display>a>span{overflow-wrap:break-word}

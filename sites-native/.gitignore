@@ -1,0 +1,5 @@
+dist/
+site.tar.gz
+worker/generated.js
+*.sqlite
+.openai/.git-credential-*

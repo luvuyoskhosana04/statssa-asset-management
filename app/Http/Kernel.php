@@ -81,9 +81,11 @@ class Kernel extends HttpKernel
             CheckColorSettings::class,
             AuthenticateSession::class,
             SubstituteBindings::class,
+            \App\Http\Middleware\BlockDemoEmailActions::class,
         ],
 
         'api' => [
+            \App\Http\Middleware\BlockDemoEmailActions::class,
             // oidc first: Passport's TokenGuard clears the Authorization header
             // when it fails, so it must run AFTER the OIDC guard (which never
             // clears it) -- otherwise an OIDC bearer would be wiped before the

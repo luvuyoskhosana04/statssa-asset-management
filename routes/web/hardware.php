@@ -5,6 +5,8 @@ use App\Http\Controllers\Assets\AssetCheckoutController;
 use App\Http\Controllers\Assets\AssetReceivingController;
 use App\Http\Controllers\Assets\AssetsController;
 use App\Http\Controllers\Assets\BulkAssetsController;
+use App\Http\Controllers\Assets\BulkReturnController;
+use App\Http\Controllers\Assets\BulkCheckoutSessionController;
 use App\Http\Controllers\BulkMaintenancesController;
 use App\Http\Controllers\MaintenancesController;
 use App\Models\Asset;
@@ -190,21 +192,33 @@ Route::group(
         )->name('hardware/bulksave');
 
         // Bulk checkout / checkin
-        Route::get('bulkcheckout', [BulkAssetsController::class, 'showCheckout'])
+        Route::get('bulkcheckout', [BulkCheckoutSessionController::class, 'index'])
             ->name('hardware.bulkcheckout.show')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
                 ->push(trans('admin/hardware/general.bulk_checkout'), route('hardware.index'))
             );
 
+        Route::get('bulkcheckout/catalog', [BulkCheckoutSessionController::class, 'catalog'])->name('hardware.bulkcheckout.catalog');
+        Route::get('bulkcheckout/context', [BulkCheckoutSessionController::class, 'context'])->name('hardware.bulkcheckout.context');
+        Route::post('bulkcheckout/session', [BulkCheckoutSessionController::class, 'store'])->name('hardware.bulkcheckout.session');
+        Route::get('bulkcheckout/session/{batch}', [BulkCheckoutSessionController::class, 'receipt'])
+            ->whereUuid('batch')->name('hardware.bulkcheckout.receipt')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.bulkcheckout.show')->push(trans('bulk_checkout.receipt'), route('hardware.bulkcheckout.receipt', request()->route('batch'))));
+
         Route::post('bulkcheckout',
             [BulkAssetsController::class, 'storeCheckout']
         )->name('hardware.bulkcheckout.store');
 
-        Route::get('bulkcheckin', [BulkAssetsController::class, 'showCheckin'])
+        Route::get('bulkcheckin', [BulkReturnController::class, 'index'])
             ->name('hardware.bulkcheckin.show')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
                 ->push(trans('admin/hardware/general.bulk_checkin'), route('hardware.index'))
             );
+
+        Route::post('bulkcheckin/scan', [BulkReturnController::class, 'scan'])->name('hardware.bulkreturn.scan');
+        Route::post('bulkcheckin/person', [BulkReturnController::class, 'person'])->name('hardware.bulkreturn.person');
+        Route::post('bulkcheckin/finalize', [BulkReturnController::class, 'finalize'])->name('hardware.bulkreturn.finalize');
+        Route::post('bulkcheckin/receipts/{receipt}/retry', [BulkReturnController::class, 'retry'])->whereNumber('receipt')->name('hardware.bulkreturn.retry');
 
         Route::post('bulkcheckin',
             [BulkAssetsController::class, 'storeCheckin']

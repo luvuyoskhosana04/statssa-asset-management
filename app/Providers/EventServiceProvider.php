@@ -18,6 +18,12 @@ class EventServiceProvider extends ServiceProvider
      * @var array
      */
     protected $listen = [
+        \Illuminate\Mail\Events\MessageSending::class => [
+            \App\Listeners\SuppressDemoEmail::class,
+        ],
+        \Illuminate\Notifications\Events\NotificationSending::class => [
+            \App\Listeners\SuppressDemoEmail::class,
+        ],
         'Illuminate\Auth\Events\Login' => [
             LogSuccessfulLogin::class,
         ],

@@ -1,0 +1,14 @@
+.bulk-return-workspace{color:var(--ui-ink,#30322f)}
+.bci-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:12px;align-items:start}
+.bci-main{min-width:0}.bci-card{background:var(--ui-surface,#fff);border:1px solid var(--ui-line,#e3e2dd);border-radius:20px;padding:24px;margin-bottom:12px;min-width:0}
+.bci-card h2{font-size:18px;font-weight:600;margin:0 0 20px}.bci-card h3{font-size:16px;font-weight:600;margin:18px 0 12px}.bci-card label{font-weight:600;display:block}
+.bci-grid,.bci-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.bci-fields{margin-top:16px}.bci-field{min-width:0}.bci-field>span{display:block;margin-bottom:6px;font-size:12px}
+.bci-input-action{display:flex;gap:8px;align-items:start}.bci-input-action .form-control{min-width:0;flex:1}.bci-input-action .btn{min-height:44px}.bci-input-action textarea{resize:vertical;min-height:74px}
+.bci-muted{color:var(--ui-muted,#62655f);font-size:12px;line-height:1.6;margin-top:10px}.bci-summary{position:sticky;top:82px}.bci-summary strong{font-size:19px}.bci-summary-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:20px}.bci-summary-actions .btn{min-height:44px}
+.bci-item{border:1px solid var(--ui-line,#e3e2dd);border-radius:14px;padding:18px;margin-top:12px}.bci-item.selected{border-color:var(--ui-accent,#667d6b);background:var(--ui-alt,#f8f8f5)}.bci-item input[type=checkbox]{margin-right:8px}.bci-project{font-size:12px;font-weight:600;margin-top:8px}
+#bci-result .bci-card{break-inside:avoid}#bci-result .btn{margin:8px 8px 0 0}.bulk-return-workspace .form-control:focus-visible,.bulk-return-workspace button:focus-visible{outline:2px solid var(--ui-link,#296282);outline-offset:3px}
+@media(max-width:1000px){.bci-layout{grid-template-columns:1fr}.bci-summary{position:static}.bci-summary-actions{justify-content:flex-end}}
+@media(max-width:600px){.bci-grid,.bci-fields{grid-template-columns:1fr}.bci-card{padding:18px}.bci-summary-actions .btn{width:100%}.bci-input-action{align-items:stretch}.bci-input-action .btn{flex-shrink:0}}
+@media print{.main-header,.main-sidebar,.main-footer,.bci-main>section,#bci-items,#bci-errors,.bci-summary,#bci-feedback{display:none!important}.bci-layout{display:block}.bci-card{border-color:#888;background:#fff!important;color:#111!important}#bci-result .btn{display:none}.content-wrapper{margin:0!important}}
+
+.bci-input-action>.ui-field-shell{flex:1;min-width:0}.bci-input-action>.ui-field-shell .form-control{width:100%}

@@ -15,6 +15,102 @@ use Tests\TestCase;
 
 class ProjectWorkflowTest extends TestCase
 {
+    public function test_historical_project_members_remain_visible_without_becoming_eligible_for_checkout(): void
+    {
+        [, $project, $worker, , $session] = $this->context();
+        $project->members()->attach($worker);
+        $worker->delete();
+        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['members_count' => 1]);
+        $this->get(route('projects.show', [$project, 'tab' => 'people']))->assertOk()
+            ->assertSee($worker->display_name)->assertSee(trans('general.deleted'));
+        $this->postJson(route('projects.issue.lookup-employee', $session), ['barcode' => $worker->employee_num])
+            ->assertJsonPath('status', 'error');
+    }
+
+    public function test_project_accessory_allocations_report_quantity_and_require_accessory_permission(): void
+    {
+        $project = Project::factory()->create();
+        $accessory = \App\Models\Accessory::factory()->create();
+        $project->accessories()->attach($accessory, ['qty' => 3, 'reference' => 'LEGACY-ALLOC-1']);
+        $this->actingAs(User::factory()->admin()->create());
+        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['accessories_count' => 3]);
+        $this->get(route('projects.show', [$project, 'tab' => 'accessories']))->assertOk()
+            ->assertSee($accessory->name)->assertSee('LEGACY-ALLOC-1');
+        $this->get(route('projects.index', ['tab' => 'analytics']))->assertOk()
+            ->assertViewHas('analytics', fn ($data) => $data['accessories'] === 3);
+        $this->actingAs(User::factory()->viewAssets()->create());
+        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonMissingPath('rows.0.accessories_count');
+        $this->get(route('projects.show', [$project, 'tab' => 'accessories']))->assertForbidden();
+    }
+
+    public function test_project_accessory_reporting_respects_company_scope(): void
+    {
+        $own = Company::factory()->create();
+        $other = Company::factory()->create();
+        $project = Project::factory()->create(['company_id' => $own->id]);
+        $visible = \App\Models\Accessory::factory()->create(['company_id' => $own->id, 'name' => 'Visible company accessory']);
+        $hidden = \App\Models\Accessory::factory()->create(['company_id' => $other->id, 'name' => 'Restricted company accessory']);
+        $project->accessories()->attach($visible, ['qty' => 2]);
+        $project->accessories()->attach($hidden, ['qty' => 9]);
+        $this->settings->enableMultipleFullCompanySupport();
+        $this->actingAs(User::factory()->viewAssets()->viewAccessories()->forCompany($own->id)->create());
+        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['accessories_count' => 2]);
+        $this->get(route('projects.show', [$project, 'tab' => 'accessories']))->assertOk()
+            ->assertSee($visible->name)->assertDontSee($hidden->name);
+    }
+
+    public function test_analytics_separates_currencies_and_reports_missing_costs(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $project = Project::factory()->create();
+        foreach ([['ZAR', 123.45], ['USD', 20], ['ZAR', null]] as [$currency, $cost]) {
+            $location = \App\Models\Location::factory()->create(['currency' => $currency]);
+            $asset = Asset::factory()->create(['purchase_cost' => $cost, 'location_id' => $location->id]);
+            $project->assets()->attach($asset, ['original_status_id' => $asset->status_id, 'reserved_by' => auth()->id()]);
+        }
+        $this->get(route('projects.index', ['tab' => 'analytics', 'currency' => 'ZAR']))->assertOk()
+            ->assertSee(trans('projects.analytics_tab'))->assertViewHas('analytics', fn ($data) => $data['value'] === 12345 && $data['assets'] === 3 && $data['missing_costs'] === 1 && $data['currencies'] === ['USD', 'ZAR']);
+        $this->get(route('projects.index', ['tab' => 'analytics', 'currency' => 'USD']))->assertOk()
+            ->assertViewHas('analytics', fn ($data) => $data['value'] === 2000 && $data['currency'] === 'USD');
+    }
+
+    public function test_analytics_renders_empty_state_and_requires_permission(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())->get(route('projects.index', ['tab' => 'analytics']))
+            ->assertOk()->assertSee(trans('projects.analytics_empty'))->assertViewHas('analytics', fn ($data) => $data['assets'] === 0 && $data['value'] === 0);
+        $this->actingAs(User::factory()->create())->get(route('projects.index', ['tab' => 'analytics']))->assertForbidden();
+    }
+
+    public function test_analytics_excludes_other_companies(): void
+    {
+        $this->settings->enableMultipleFullCompanySupport();
+        $visible = Company::factory()->create();
+        $hidden = Company::factory()->create();
+        $user = User::factory()->viewAssets()->create();
+        $user->companies()->attach($visible);
+        $project = Project::factory()->create(['company_id' => $visible->id]);
+        $other = Project::factory()->create(['company_id' => $hidden->id, 'name' => 'Private project analytics']);
+        $asset = Asset::factory()->create(['company_id' => $hidden->id, 'purchase_cost' => 999]);
+        $other->assets()->attach($asset, ['original_status_id' => $asset->status_id, 'reserved_by' => $user->id]);
+        $this->actingAs($user)->get(route('projects.index', ['tab' => 'analytics']))->assertOk()
+            ->assertDontSee('Private project analytics')->assertViewHas('analytics', fn ($data) => $data['projects'] === 1 && $data['assets'] === 0 && $data['value'] === 0);
+    }
+
+    public function test_analytics_distinguishes_pending_acceptance_from_overdue_issued_assets(): void
+    {
+        [, $project, $worker, $asset] = $this->context();
+        $location = \App\Models\Location::factory()->create(['currency' => 'ZAR']);
+        $asset->update(['purchase_cost' => 88, 'location_id' => $location->id]);
+        $session = DB::table('project_issue_sessions')->where('project_id', $project->id)->first()->id;
+        $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertSessionHasNoErrors();
+        $project->update(['start_date' => today()->subYear(), 'end_date' => today()->subDay()]);
+        $url = route('projects.index', ['tab' => 'analytics', 'currency' => 'ZAR']);
+        $this->get($url)->assertOk()->assertViewHas('analytics', fn ($data) => $data['stages']['awaiting'] === 1 && $data['pending_returns'] === 0 && $data['at_risk'] === 0);
+        $issue = DB::table('project_issues')->where('session_id', $session)->first();
+        CheckoutAcceptance::findOrFail($issue->acceptance_id)->forceFill(['accepted_at' => now()])->save();
+        $this->get($url)->assertOk()->assertViewHas('analytics', fn ($data) => $data['stages']['issued'] === 1 && $data['overdue'] === 1 && $data['at_risk'] === 8800);
+    }
+
     private function context(): array
     {
         $manager = User::factory()->admin()->create();
@@ -29,7 +125,7 @@ class ProjectWorkflowTest extends TestCase
 
     private function data(User $worker, Asset $asset, Project $project): array
     {
-        return ['worker' => 'STATSSA-EMP-'.$worker->id, 'asset' => $asset->asset_tag, 'expected_checkin' => $project->end_date->toDateString(), 'reviewed' => 1, 'handover_declared' => 1, 'note' => 'Charger included'];
+        return ['worker' => 'STATSSA-EMP-'.$worker->id, 'asset' => $asset->asset_tag, 'expected_checkin' => $project->end_date->toDateString(), 'reviewed' => 1, 'note' => 'Charger included'];
     }
 
     public function test_asset_search_filters_inventory_and_never_allocates(): void
@@ -56,7 +152,8 @@ class ProjectWorkflowTest extends TestCase
     public function test_directory_is_readonly_even_for_managers(): void
     {
         [$manager, $project] = $this->context();
-        $this->get(route('projects.index'))->assertOk()->assertSee($project->name)->assertDontSee('href="'.route('projects.create').'"', false)->assertSee('project-directory');
+        $this->get(route('projects.index'))->assertOk()->assertSee('projectsListingTable')->assertDontSee('href="'.route('projects.create').'"', false)->assertDontSee('project-directory');
+        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['name' => $project->name]);
         $this->get(route('projects.show', $project))->assertOk();
         $this->get(route('projects.create'))->assertForbidden();
         $this->get(route('projects.edit', $project))->assertForbidden();
@@ -96,7 +193,7 @@ class ProjectWorkflowTest extends TestCase
     public function test_issue_records_recipient_return_and_snapshot_and_blocks_duplicate_issue(): void
     {
         [, $project, $worker, $asset, $session] = $this->context();
-        $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertSessionHasNoErrors()->assertRedirect(route('projects.issue.audit', $session));
+        $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertSessionHasNoErrors()->assertRedirect(route('projects.issue.show', $session));
         $issue = DB::table('project_issues')->first();
         $this->assertEquals($worker->id, $asset->fresh()->assigned_to);
         $this->assertNull($issue->handover_declared_at);
@@ -160,11 +257,11 @@ class ProjectWorkflowTest extends TestCase
         $this->assertDatabaseCount('project_issues', 1);
     }
 
-    public function test_required_return_date_review_handover_and_unknown_asset_fail_without_reserving(): void
+    public function test_required_return_date_and_review_fail_without_reserving(): void
     {
         [, $project,$worker,$asset,$session] = $this->context();
         $data = $this->data($worker, $asset, $project);
-        foreach (['expected_checkin', 'reviewed', 'handover_declared'] as $field) {
+        foreach (['expected_checkin', 'reviewed'] as $field) {
             $bad = $data;
             unset($bad[$field]);
             $this->post(route('projects.issue.store', $session), $bad)->assertSessionHasErrors($field);
@@ -189,6 +286,7 @@ class ProjectWorkflowTest extends TestCase
 
     public function test_notice_targets_selected_employee_with_acceptance_link_and_status(): void
     {
+        config(['demo.no_email' => false]);
         Notification::fake();
         [, $project,$worker,$asset,$session] = $this->context();
         $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertSessionHasNoErrors();
@@ -200,6 +298,39 @@ class ProjectWorkflowTest extends TestCase
         $this->assertContains(DB::table('project_issues')->value('notification_status'), ['demo_logged', 'sent']);
     }
 
+    public function test_project_column_filters_cover_all_rows_and_combine_conditions(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Project::factory()->count(21)->create(['name' => 'A directory project', 'status' => 'active']);
+        $target = Project::factory()->create(['name' => 'Z final project', 'status' => 'ended']);
+        $url = route('projects.index', ['table' => 1]);
+        $this->getJson($url)->assertOk()->assertJsonPath('total', 22);
+        $filters = ['name' => ['op' => 'in', 'values' => [$target->name]], 'status' => ['op' => 'in', 'values' => [trans('projects.ended')]]];
+        $this->getJson($url.'&'.http_build_query(['limit' => 1, 'column_filters' => json_encode($filters)]))
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('rows.0.name', $target->name);
+        $filters['assets_count'] = ['op' => 'gt', 'value' => '0'];
+        $this->getJson($url.'&'.http_build_query(['column_filters' => json_encode($filters)]))->assertOk()->assertJsonPath('total', 0);
+        $this->getJson($url.'&column_filter_field=status')->assertOk()->assertJsonFragment(['values' => [trans('projects.active'), trans('projects.ended')]]);
+        $this->getJson($url.'&'.http_build_query(['column_filters' => json_encode(['private_field' => ['op' => 'blank']])]))->assertJsonPath('status', 'error');
+        $this->actingAs(User::factory()->create());
+        $this->getJson($url)->assertForbidden();
+        $this->getJson($url.'&column_filter_meta=1')->assertForbidden();
+    }
+
+    public function test_audit_can_start_another_issue_for_the_same_project(): void
+    {
+        [$manager, $project, , , $original] = $this->context();
+        $this->get(route('projects.issue.audit', $original))->assertOk()
+            ->assertSee(trans('projects.issue_another'))
+            ->assertSee('action="'.route('projects.issue.start').'"', false)
+            ->assertSee('name="project_id" value="'.$project->id.'"', false);
+        $this->post(route('projects.issue.start'), ['project_id' => $project->id])->assertSessionHasNoErrors();
+        $newSession = DB::table('project_issue_sessions')->where('created_by', $manager->id)->where('id', '!=', $original)->sole();
+        $this->assertSame($project->id, (int) $newSession->project_id);
+        $this->assertDatabaseHas('project_issue_sessions', ['id' => $original, 'closed_at' => null]);
+        $this->get(route('projects.issue.show', $newSession->id))->assertOk()->assertSee('id="issue-worker"', false);
+    }
+
     public function test_company_scope_hides_other_projects_and_employees(): void
     {
         $own = Company::factory()->create();
@@ -208,7 +339,79 @@ class ProjectWorkflowTest extends TestCase
         $hidden = Project::factory()->create(['company_id' => $other->id]);
         $this->settings->enableMultipleFullCompanySupport();
         $this->actingAs(User::factory()->viewAssets()->forCompany($own->id)->create());
-        $this->get(route('projects.index'))->assertOk()->assertSee($visible->name)->assertDontSee($hidden->name);
+        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['name' => $visible->name])->assertJsonMissing(['name' => $hidden->name])->assertJsonMissingPath('rows.0.members_count');
+        $this->getJson(route('projects.index', ['table' => 1, 'column_filter_meta' => 1]))->assertOk()->assertJsonMissingPath('columns.members_count');
         $this->get(route('projects.show', $hidden))->assertRedirect(route('projects.index'));
+    }
+
+    public function test_three_step_flow_shows_notification_status_after_sending(): void
+    {
+        config(['demo.no_email' => false]);
+        Notification::fake();
+        [, $project, $worker, $asset, $session] = $this->context();
+        $this->get(route('projects.issue.show', $session))->assertOk()->assertDontSee('data-issue-panel="3"', false)->assertDontSee('id="issue-handed-over"', false)->assertSee(trans('projects.cancel_issue'));
+        $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertRedirect(route('projects.issue.show', $session));
+        $issue = DB::table('project_issues')->first();
+        DB::table('project_issues')->where('id', $issue->id)->update(['notification_status' => 'sent']);
+        $this->get(route('projects.issue.show', $session))->assertOk()->assertSee(trans('projects.acceptance_email_sent'))->assertSee(trans('projects.acceptance_resume'))->assertDontSee('id="issue-accepted"', false)->assertDontSee('id="issue-handed-over"', false);
+        DB::table('project_issues')->where('id', $issue->id)->update(['notification_status' => 'failed']);
+        $this->get(route('projects.issue.show', $session))->assertOk()->assertSee(trans('projects.acceptance_email_waiting'))->assertDontSee(trans('projects.acceptance_email_sent'));
+    }
+
+    public function test_cancel_empty_session_closes_it_and_blocks_further_issue(): void
+    {
+        [, $project, $worker, $asset, $session] = $this->context();
+        $this->post(route('projects.issue.cancel', $session))->assertRedirect(route('projects.issue.index'));
+        $this->assertNotNull(DB::table('project_issue_sessions')->where('id', $session)->value('closed_at'));
+        $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertStatus(409);
+        $this->assertNull($asset->fresh()->assigned_to);
+    }
+
+    public function test_cancel_pending_issue_restores_inventory_and_stops_old_acceptance_link(): void
+    {
+        [$manager, $project, $worker, $asset, $session] = $this->context();
+        $location = $asset->location_id;
+        $status = $asset->status_id;
+        $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertSessionHasNoErrors();
+        $issue = DB::table('project_issues')->first();
+        $this->post(route('projects.issue.cancel', $session))->assertSessionHasNoErrors();
+        $this->assertNull($asset->fresh()->assigned_to);
+        $this->assertSame($location, $asset->fresh()->location_id);
+        $this->assertSame($status, $asset->fresh()->status_id);
+        $this->assertTrue($asset->fresh()->availableForCheckout());
+        $this->assertNotNull(DB::table('project_issues')->value('cancelled_at'));
+        $this->assertFalse(CheckoutAcceptance::find($issue->acceptance_id)->isPending());
+        $this->actingAs($worker)->post(route('account.store-acceptance', $issue->acceptance_id), ['asset_acceptance' => 'accepted'])->assertRedirect();
+        $this->assertNull($asset->fresh()->assigned_to);
+        $this->actingAs($manager)->post(route('projects.issue.cancel', $session))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('project_events', 2);
+    }
+
+    public function test_cancel_keeps_earlier_project_reservation_and_can_follow_acceptance(): void
+    {
+        [, $project, $worker, $asset, $session] = $this->context();
+        $project->assets()->attach($asset->id, ['original_status_id' => $asset->status_id, 'reserved_by' => auth()->id()]);
+        $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertSessionHasNoErrors();
+        $issue = DB::table('project_issues')->first();
+        CheckoutAcceptance::find($issue->acceptance_id)->accept(null);
+        $this->post(route('projects.issue.cancel', $session))->assertSessionHasNoErrors();
+        $this->assertNull($asset->fresh()->assigned_to);
+        $this->assertDatabaseHas('project_asset', ['asset_id' => $asset->id, 'project_id' => $project->id]);
+        $this->assertFalse($asset->fresh()->availableForCheckout());
+        $this->get(route('projects.issue.audit', $session))->assertOk()->assertSee(trans('projects.issue_cancelled_status'));
+    }
+
+    public function test_cancel_does_not_undo_completed_handover_and_rejects_other_issuer(): void
+    {
+        [$manager, $project, $worker, $asset, $session] = $this->context();
+        $this->actingAs(User::factory()->create())->post(route('projects.issue.cancel', $session))->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->post(route('projects.issue.cancel', $session))->assertNotFound();
+        $this->actingAs($manager)->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertSessionHasNoErrors();
+        $issue = DB::table('project_issues')->first();
+        CheckoutAcceptance::find($issue->acceptance_id)->accept(null);
+        $this->post(route('projects.issue.handover', [$session, $issue->id]))->assertSessionHasNoErrors();
+        $this->post(route('projects.issue.cancel', $session))->assertSessionHasNoErrors();
+        $this->assertEquals($worker->id, $asset->fresh()->assigned_to);
+        $this->assertNull(DB::table('project_issues')->value('cancelled_at'));
     }
 }

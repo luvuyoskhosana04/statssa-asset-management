@@ -112,6 +112,10 @@ class Handler extends ExceptionHandler
 
         // CSRF token mismatch error
         if ($e instanceof TokenMismatchException) {
+            if ($request->expectsJson() || $request->hasHeader('X-Livewire')) {
+                return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.token_expired')), 419);
+            }
+
             return redirect()->back()->with('error', trans('general.token_expired'));
         }
 
