@@ -42,12 +42,14 @@
         </div>
         <aside class="issue-result-notification {{ $notificationNeedsAttention ? 'needs-attention' : '' }}" aria-label="{{ trans('projects.notification') }}">
             <div><strong>{{ trans('projects.notification') }}</strong>@if(!empty($snapshot['recipient_email']))<span>{{ $snapshot['recipient_email'] }}</span>@endif</div>
-            <p role="status">@if($notification === 'sent'){{ trans('projects.acceptance_email_sent') }}
+            <p role="status">@if(config('demo.no_email')){{ trans('demo.notification') }}
+                @elseif($notification === 'sent'){{ trans('projects.acceptance_email_sent') }}
                 @elseif($notification === 'demo_logged'){{ trans('projects.acceptance_email_demo') }}
                 @else{{ trans('projects.acceptance_email_waiting') }} {{ trans('projects.notification_'.$notification) }}@endif</p>
         </aside>
         <footer class="issue-result-actions">
             <div class="project-actions">
+                @if(config('demo.no_email') && !$accepted)@can('admin')<a class="btn btn-primary" href="{{ route('demo.acceptances') }}">{{ trans('demo.title') }}</a>@endcan @endif
                 @if($accepted)<a class="btn btn-primary" href="{{ route('projects.issue.audit', $session->id) }}">{{ trans('projects.result_continue') }}</a>@endif
                 @can('issue', \App\Models\Project::class)<form method="post" action="{{ route('projects.issue.start') }}">@csrf<input type="hidden" name="project_id" value="{{ $project->id }}"><button class="btn {{ $accepted ? 'btn-default' : 'btn-primary' }}" type="submit">{{ trans('projects.issue_another') }}</button></form>@endcan
                 @if(!$accepted)<a class="btn btn-default" href="{{ route('projects.issue.audit', $session->id) }}">{{ trans('projects.result_view_record') }}</a>@endif

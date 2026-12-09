@@ -14,6 +14,11 @@ class SendProjectIssueNoticeAction
         if (! $issue || $issue->cancelled_at) {
             return;
         }
+        if (config('demo.no_email')) {
+            DB::table('project_issues')->where('id', $issueId)->update(['notification_status' => 'demo_logged', 'updated_at' => now()]);
+
+            return;
+        }
         $worker = User::find($issue->user_id);
         $project = DB::table('project_issue_sessions')->join('projects', 'projects.id', '=', 'project_issue_sessions.project_id')->where('project_issue_sessions.id', $issue->session_id)->value('projects.name');
         $status = 'missing_email';

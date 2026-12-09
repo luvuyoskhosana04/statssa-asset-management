@@ -57,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(UrlGenerator $url)
     {
         config(['app.name' => 'Stats SA Asset Management', 'mail.from.name' => 'Stats SA Asset Management', 'mail.reply_to.name' => 'Stats SA Asset Management']);
+        if (config('demo.no_email')) {
+            config(['mail.default' => 'array']);
+        }
 
         /**
          * This is a workaround for proxies/reverse proxies that don't always pass the proper headers.

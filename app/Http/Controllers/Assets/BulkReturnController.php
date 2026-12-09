@@ -306,7 +306,9 @@ class BulkReturnController extends Controller
             }
             $user = User::withTrashed()->find($receipt->user_id);
             $status = 'missing_email';
-            if ($user && filter_var($user->email, FILTER_VALIDATE_EMAIL)) {
+            if (config('demo.no_email')) {
+                $status = 'recorded';
+            } elseif ($user && filter_var($user->email, FILTER_VALIDATE_EMAIL)) {
                 $details = json_decode($receipt->details, true, 512, JSON_THROW_ON_ERROR);
                 $lines = [$details['person'], trans('bulk_checkin.receipt_notice')];
                 foreach ($details['items'] as $item) {

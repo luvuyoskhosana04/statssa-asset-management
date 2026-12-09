@@ -118,7 +118,7 @@ class ProjectIssueController extends Controller
                 throw ValidationException::withMessages(['expected_checkin' => trans('projects.return_within_project')]);
             }
             $asset->status_id = $status->id;
-            if (! $worker->email) {
+            if (! config('demo.no_email') && ! $worker->email) {
                 throw ValidationException::withMessages(['worker' => trans('projects.email_missing')]);
             }
             $asset->unsetRelation('status');
@@ -174,7 +174,7 @@ class ProjectIssueController extends Controller
         $row = $this->session($session);
         abort_if($row->closed_at, 409);
         $worker = $this->worker(trim($request->validated('barcode')), Project::findOrFail($row->project_id));
-        if (! $worker->email) {
+        if (! config('demo.no_email') && ! $worker->email) {
             throw ValidationException::withMessages(['worker' => trans('projects.email_missing')]);
         }
 

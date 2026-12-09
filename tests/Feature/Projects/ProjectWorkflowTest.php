@@ -48,8 +48,8 @@ class ProjectWorkflowTest extends TestCase
         $own = Company::factory()->create();
         $other = Company::factory()->create();
         $project = Project::factory()->create(['company_id' => $own->id]);
-        $visible = \App\Models\Accessory::factory()->create(['company_id' => $own->id]);
-        $hidden = \App\Models\Accessory::factory()->create(['company_id' => $other->id]);
+        $visible = \App\Models\Accessory::factory()->create(['company_id' => $own->id, 'name' => 'Visible company accessory']);
+        $hidden = \App\Models\Accessory::factory()->create(['company_id' => $other->id, 'name' => 'Restricted company accessory']);
         $project->accessories()->attach($visible, ['qty' => 2]);
         $project->accessories()->attach($hidden, ['qty' => 9]);
         $this->settings->enableMultipleFullCompanySupport();
@@ -286,6 +286,7 @@ class ProjectWorkflowTest extends TestCase
 
     public function test_notice_targets_selected_employee_with_acceptance_link_and_status(): void
     {
+        config(['demo.no_email' => false]);
         Notification::fake();
         [, $project,$worker,$asset,$session] = $this->context();
         $this->post(route('projects.issue.store', $session), $this->data($worker, $asset, $project))->assertSessionHasNoErrors();
@@ -345,6 +346,7 @@ class ProjectWorkflowTest extends TestCase
 
     public function test_three_step_flow_shows_notification_status_after_sending(): void
     {
+        config(['demo.no_email' => false]);
         Notification::fake();
         [, $project, $worker, $asset, $session] = $this->context();
         $this->get(route('projects.issue.show', $session))->assertOk()->assertDontSee('data-issue-panel="3"', false)->assertDontSee('id="issue-handed-over"', false)->assertSee(trans('projects.cancel_issue'));

@@ -624,6 +624,12 @@
             <!-- Content Wrapper. Contains page content -->
 
             <div class="content-wrapper" role="main" id="setting-list">
+                @if(config('demo.no_email'))
+                    <div class="alert alert-info" role="status" style="margin: 12px 20px">
+                        {{ trans('demo.banner') }}
+                        @can('admin')<a href="{{ route('demo.acceptances') }}">{{ trans('demo.title') }}</a>@endcan
+                    </div>
+                @endif
 
                 @include('partials.impersonation-banner')
 
