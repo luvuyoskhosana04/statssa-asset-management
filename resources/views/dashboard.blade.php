@@ -38,7 +38,7 @@
 @include('partials.bootstrap-table')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/dashboard-modern.css') }}?v=29">
+    <link rel="stylesheet" href="{{ asset('css/dashboard-modern.css') }}?v=32">
 @endpush
 
 @push('js')
@@ -52,7 +52,7 @@
     </script>
     <script src="{{ asset('js/dashboard-numbers.js') }}?v=5" nonce="{{ csrf_token() }}"></script>
     <script src="{{ asset('js/dashboard-purchase-value.js') }}?v=4" nonce="{{ csrf_token() }}"></script>
-    <script src="{{ asset('js/dashboard-chart-variants.js') }}?v=12" nonce="{{ csrf_token() }}"></script>
-    <script src="{{ asset('js/dashboard-insights.js') }}?v=12" nonce="{{ csrf_token() }}"></script>
-    <script src="{{ asset('js/dashboard-motion.js') }}?v=3" nonce="{{ csrf_token() }}"></script>
+    <script src="{{ asset('js/dashboard-chart-variants.js') }}?v=13" nonce="{{ csrf_token() }}"></script>
+    <script src="{{ asset('js/dashboard-insights.js') }}?v=13" nonce="{{ csrf_token() }}"></script>
+    <script src="{{ asset('js/dashboard-motion.js') }}?v=6" nonce="{{ csrf_token() }}"></script>
 @endpush

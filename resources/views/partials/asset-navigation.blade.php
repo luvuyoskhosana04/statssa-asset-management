@@ -58,6 +58,9 @@
 
 
 @can('checkin', \App\Models\Asset::class)
+<li @if(request()->is('hardware/bulkcheckin*')) class="active" aria-current="page" @endif>
+    <a href="{{ route('hardware.bulkcheckin.show') }}">{{ trans('admin/hardware/general.bulk_checkin') }}</a>
+</li>
 <li{!! (request()->is('hardware/quickscancheckin') ? ' class="active" aria-current="page"' : '') !!}>
                                             <a href="{{ route('hardware/quickscancheckin') }}">
                                                 {{ trans('general.quickscan_checkin') }}

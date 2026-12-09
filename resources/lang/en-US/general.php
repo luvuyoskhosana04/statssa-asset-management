@@ -873,6 +873,8 @@ return [
     'months_plural' => '1 month|:count months',
 
     'token_unrevoked' => 'API token reinstated',
+    'session_expired_help' => 'This page is out of date. Your unsaved entries are still here. Reload before continuing; reloading clears unsaved entries and may ask you to sign in again.',
+    'reload_page' => 'Reload page',
     'token_revoked' => 'API token revoked',
 
 ];

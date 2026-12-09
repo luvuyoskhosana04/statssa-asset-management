@@ -31,7 +31,26 @@
 <div class="row dashboard-row-eq insight-chart-grid dashboard-canvas">
     <div class="col-md-12 dashboard-status-panel"><x-dashboard.assets-by-status /></div>
     <div class="col-md-6 dashboard-utilisation-panel">
-        <section class="box box-default insight-utilisation"><div class="box-header with-border"><h2 class="box-title">{{ trans('presentation.chart_utilisation') }}</h2></div><div class="box-body"><div class="utilisation-orbit"><svg viewBox="0 0 200 140" aria-hidden="true"><path class="utilisation-base" d="M20 120 A80 80 0 0 1 180 120"/><path class="utilisation-arc" d="M20 120 A80 80 0 0 1 180 120" pathLength="100"/></svg><strong class="insight-metric" id="insight-utilisation-value">...</strong></div><p id="insight-utilisation-context"></p><progress id="insight-utilisation-meter" max="100" value="0" aria-label="{{ trans('presentation.chart_utilisation') }}"></progress><p class="help-block">{{ trans('presentation.chart_scope') }}</p></div></section>
+        <section class="box box-default insight-utilisation"><div class="box-header with-border"><h2 class="box-title">{{ trans('presentation.chart_utilisation') }}</h2></div><div class="box-body"><div class="utilisation-orbit">
+            <svg viewBox="0 0 320 194" aria-hidden="true" focusable="false">
+                <defs><linearGradient id="utilisation-segment-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="156"><stop class="utilisation-gradient-light" offset="0"/><stop class="utilisation-gradient-base" offset="1"/></linearGradient></defs>
+                @for ($segment = 0; $segment < 24; $segment++)
+                    @php
+                        $angle = M_PI - $segment * M_PI / 23;
+                        $innerX = round(160 + 84 * cos($angle), 3);
+                        $innerY = round(150 - 84 * sin($angle), 3);
+                        $outerX = round(160 + 128 * cos($angle), 3);
+                        $outerY = round(150 - 128 * sin($angle), 3);
+                    @endphp
+                    <g class="utilisation-segment">
+                        <line class="utilisation-segment-track" x1="{{ $innerX }}" y1="{{ $innerY }}" x2="{{ $outerX }}" y2="{{ $outerY }}"/>
+                        <line class="utilisation-segment-fill" x1="{{ $innerX }}" y1="{{ $innerY }}" x2="{{ $outerX }}" y2="{{ $outerY }}" pathLength="100" stroke-dasharray="0 100"/>
+                    </g>
+                @endfor
+                <text class="utilisation-scale" x="32" y="183" text-anchor="middle">0</text><text class="utilisation-scale" x="288" y="183" text-anchor="middle">100</text>
+            </svg>
+            <div class="utilisation-readout"><strong class="insight-metric" id="insight-utilisation-value">...</strong><span>{{ trans('general.checked_out') }}</span></div>
+        </div><p id="insight-utilisation-context"></p><progress id="insight-utilisation-meter" max="100" value="0" aria-label="{{ trans('presentation.chart_utilisation') }}"></progress><p class="help-block">{{ trans('presentation.chart_scope') }}</p></div></section>
     </div>
     <div class="col-md-6 dashboard-category-panel" id="dashboard-distribution"><x-dashboard.comparison-chart chart="categories" :title="trans('presentation.chart_categories')" /></div>
     <div class="col-md-6 dashboard-location-panel"><x-dashboard.comparison-chart chart="locations" :title="trans('presentation.chart_locations')" /></div>

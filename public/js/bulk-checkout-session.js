@@ -240,6 +240,7 @@
         const controls = Array.from(form.querySelectorAll('input,select,textarea,button')).filter(control => !control.disabled); controls.forEach(control => { control.disabled = true; });
         try {
             const response = await fetch(root.dataset.submit, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': form.querySelector('[name="_token"]').value}, body: JSON.stringify(payload)});
+            if (response.status === 419) window.dispatchEvent(new Event('ui:session-expired'));
             const data = await response.json();
             if (!response.ok || data.status !== 'success') throw new Error(message(data));
             completed = true; root.querySelectorAll('.bulk-recipient-card,.bulk-items-card,.bulk-review-card').forEach(card => { card.hidden = true; });

@@ -45,11 +45,13 @@
         } else if (target.matches('.insight-donut-graphic')) {
             target.querySelectorAll('circle[stroke-dasharray]').forEach(function (arc, i) {
                 var dash = arc.getAttribute('stroke-dasharray'), parts = dash.split(' ').map(Number);
-                animate(arc, [{strokeDasharray: '0 ' + (parts[0] + parts[1])}, {strokeDasharray: dash}], 2200, Math.min(i, 7) * 100);
+                animate(arc, [{strokeDasharray: '0 ' + (parts[0] + parts[1]), opacity: 0}, {strokeDasharray: dash, opacity: 1}], 2200, Math.min(i, 7) * 100);
             });
         } else if (target.matches('.utilisation-orbit')) {
-            var arc = target.querySelector('.utilisation-arc');
-            if (arc) animate(arc, [{strokeDasharray: '0 100'}, {strokeDasharray: getComputedStyle(arc).strokeDasharray}], 2400, 120);
+            target.querySelectorAll('.utilisation-segment-fill').forEach(function (segment, i) {
+                if (segment.style.opacity !== '1') return;
+                animate(segment, [{strokeDasharray: '0 100', opacity: 0}, {strokeDasharray: segment.style.strokeDasharray, opacity: 1}], 1400, i * 50);
+            });
         } else if (target.matches('.status-composition-track, .insight-composition-strip')) {
             target.querySelectorAll('span').forEach(function (segment, i) {
                 segment.style.transformOrigin = 'left';
@@ -74,7 +76,7 @@
         if (root.matches(targets)) elements.unshift(root);
         elements.forEach(function (element) {
             if (registered.has(element)) return;
-            if (element.matches('.utilisation-orbit') && !element.querySelector('.utilisation-arc')?.style.getPropertyValue('--utilisation')) return;
+            if (element.matches('.utilisation-orbit') && !element.style.getPropertyValue('--utilisation')) return;
             registered.add(element);
             // Very tall cards remain readable and do not wait for a quarter of their height.
             if (element.matches('section.box') && element.offsetHeight > innerHeight * 2) return;

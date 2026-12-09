@@ -106,12 +106,19 @@
             if (type === 'donut') {
                 var graphic = node('div', 'insight-donut-graphic'); 
                 var svg = svgNode('svg', {viewBox: '0 0 160 160', 'aria-hidden': 'true'}), radius = 62, circumference = 2 * Math.PI * radius, offset = 0;
-                svg.appendChild(svgNode('circle', {cx: 80, cy: 80, r: radius, fill: 'none', stroke: 'var(--ui-line)', 'stroke-width': 18}));
+                var singleCategory = data.rows.filter(function (item) { return item.share > 0; }).length === 1;
                 data.rows.forEach(function (row, index) {
                     if (row.share <= 0) return;
-                    svg.appendChild(svgNode('circle', {cx: 80, cy: 80, r: radius, fill: 'none', stroke: colors[index % colors.length], 'stroke-width': 18,
-                        'stroke-dasharray': (row.share * circumference) + ' ' + ((1 - row.share) * circumference), 'stroke-dashoffset': -offset, transform: 'rotate(-90 80 80)'}));
-                    offset += row.share * circumference;
+                    var sector = row.share * circumference;
+                    var width = singleCategory ? 12 : Math.min(12, sector * .65);
+                    var gap = singleCategory ? 0 : Math.min(5, sector * .18);
+                    var length = singleCategory ? circumference : Math.max(.01, sector - width - gap);
+                    var inset = (sector - length) / 2;
+                    var arc = svgNode('circle', {class: 'insight-donut-arc', cx: 80, cy: 80, r: radius, fill: 'none', stroke: colors[index % colors.length],
+                        'stroke-dasharray': length + ' ' + (circumference - length), 'stroke-dashoffset': -(offset + inset), transform: 'rotate(-90 80 80)'});
+                    arc.style.strokeWidth = width;
+                    svg.appendChild(arc);
+                    offset += sector;
                 });
                 graphic.appendChild(svg); var center = node('div', 'insight-donut-center'); var totalNumber = node('strong'); window.StatsDashboardNumbers.count(totalNumber, data.total, numbers.format); center.append(totalNumber, node('span', '', copy.chart_active_assets)); graphic.appendChild(center); layout.appendChild(graphic);
             }

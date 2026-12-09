@@ -5,6 +5,7 @@ use App\Http\Controllers\Assets\AssetCheckoutController;
 use App\Http\Controllers\Assets\AssetReceivingController;
 use App\Http\Controllers\Assets\AssetsController;
 use App\Http\Controllers\Assets\BulkAssetsController;
+use App\Http\Controllers\Assets\BulkReturnController;
 use App\Http\Controllers\Assets\BulkCheckoutSessionController;
 use App\Http\Controllers\BulkMaintenancesController;
 use App\Http\Controllers\MaintenancesController;
@@ -208,11 +209,16 @@ Route::group(
             [BulkAssetsController::class, 'storeCheckout']
         )->name('hardware.bulkcheckout.store');
 
-        Route::get('bulkcheckin', [BulkAssetsController::class, 'showCheckin'])
+        Route::get('bulkcheckin', [BulkReturnController::class, 'index'])
             ->name('hardware.bulkcheckin.show')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('hardware.index')
                 ->push(trans('admin/hardware/general.bulk_checkin'), route('hardware.index'))
             );
+
+        Route::post('bulkcheckin/scan', [BulkReturnController::class, 'scan'])->name('hardware.bulkreturn.scan');
+        Route::post('bulkcheckin/person', [BulkReturnController::class, 'person'])->name('hardware.bulkreturn.person');
+        Route::post('bulkcheckin/finalize', [BulkReturnController::class, 'finalize'])->name('hardware.bulkreturn.finalize');
+        Route::post('bulkcheckin/receipts/{receipt}/retry', [BulkReturnController::class, 'retry'])->whereNumber('receipt')->name('hardware.bulkreturn.retry');
 
         Route::post('bulkcheckin',
             [BulkAssetsController::class, 'storeCheckin']

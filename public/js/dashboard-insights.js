@@ -156,7 +156,14 @@
         window.StatsDashboardNumbers.set(document.getElementById('insight-utilisation-value'), utilisation, function (value) { return decimals.format(value) + '%'; });
         text('insight-utilisation-context', interpolate(copy.chart_checked_out, {deployed: numbers.format(assets.deployed), total: numbers.format(assets.total)}));
         var meter = document.getElementById('insight-utilisation-meter'); meter.value = utilisation;
-        document.querySelector('.utilisation-arc')?.style.setProperty('--utilisation', utilisation);
+        var orbit = document.querySelector('.utilisation-orbit');
+        var segments = orbit ? Array.from(orbit.querySelectorAll('.utilisation-segment-fill')) : [];
+        segments.forEach(function (segment, index) {
+            var fill = Math.max(0, Math.min(1, utilisation / 100 * segments.length - index));
+            segment.style.strokeDasharray = (fill * 100) + ' 100';
+            segment.style.opacity = fill > 0 ? '1' : '0';
+        });
+        orbit?.style.setProperty('--utilisation', utilisation);
         var selector = document.getElementById('insight-currency'); selector.replaceChildren();
         assets.costs.totals.forEach(function (row) { var option = document.createElement('option'); option.value = row.currency; option.textContent = row.currency; selector.appendChild(option); });
         selector.disabled = !assets.costs.totals.length;

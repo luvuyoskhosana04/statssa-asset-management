@@ -820,6 +820,7 @@
 
 
         {{-- Javascript files --}}
+        <script src="{{ asset('js/session-feedback.js') }}?v=1" data-message="{{ trans('general.token_expired') }}" data-help="{{ trans('general.session_expired_help') }}" data-refresh="{{ trans('general.reload_page') }}" nonce="{{ csrf_token() }}"></script>
         <script src="{{ url(mix('js/dist/all.js')) }}" nonce="{{ csrf_token() }}"></script>
         <script src="{{ url('js/select2/i18n/'.Helper::mapBackToLegacyLocale(app()->getLocale()).'.js') }}"></script>
 
