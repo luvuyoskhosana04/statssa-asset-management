@@ -248,9 +248,10 @@
                     <h3>{{ trans('general.assets_by_status') }}</h3>
                     <p class="rf-kpi"><strong>{{ $received }}</strong> {{ $copy['received'] }}</p>
                     @if ($received)
-                        @include('blade.dashboard.status-area-chart', [
-                            'chartId' => 'rf-status',
+                        @include('blade.dashboard.status-bar-chart', [
                             'chartLabel' => $copy['status_chart_label'],
+                            'chartColumns' => [trans('general.status'), $copy['count'], $copy['status_share']],
+                            'compactAxis' => false,
                             'chartRows' => array_map(fn ($index, $count) => [
                                 $statusLabels[$index], $count, number_format($count), $percent($count, $received),
                                 trans('dashboard_reference.status_point_detail', ['count' => number_format($count), 'share' => $percent($count, $received)]),

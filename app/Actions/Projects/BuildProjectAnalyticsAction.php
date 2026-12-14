@@ -15,14 +15,19 @@ use Illuminate\Support\Facades\Gate;
 
 class BuildProjectAnalyticsAction
 {
-    public static function run(?string $requestedCurrency = null, ?Collection $projects = null): array
+    public static function run(?string $requestedCurrency = null, ?Collection $projects = null, ?string $status = null, ?int $office = null): array
     {
         $canViewAccessories = Gate::allows('view', Accessory::class);
         $includeInventory = $projects !== null;
         $projects ??= Project::query()
-            ->when($canViewAccessories, fn ($query) => $query->withSum('accessories as accessories_count', 'project_accessory_allocations.qty'))
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($office, fn ($query) => $query->where(fn ($scope) => $scope->where('location_id', $office)
+                ->orWhereHas('assets', fn ($assets) => $assets->where('assets.location_id', $office))))
+            ->when($canViewAccessories, fn ($query) => $query->withSum(['accessories as accessories_count' => fn ($accessories) => $accessories
+                ->when($office, fn ($allocations) => $allocations->where('project_accessory_allocations.from_location_id', $office))], 'project_accessory_allocations.qty'))
             ->orderBy('name')->get();
-        $projects->loadMissing(['assets.location', 'assets.status']);
+        $projects->loadMissing(['assets' => fn ($query) => $query
+            ->when($office, fn ($assets) => $assets->where('assets.location_id', $office))->with(['location', 'status'])]);
         $assets = $projects->flatMap->assets->unique('id');
         $purchases = OrderItem::with('order')->where('item_type', Asset::class)->whereIn('item_id', $assets->pluck('id')->all())
             ->where('qty', '>', 0)->whereHas('order')->orderByDesc('id')->get()->unique('item_id')->keyBy('item_id');

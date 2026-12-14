@@ -1,6 +1,6 @@
 @extends('layouts/default')
 @section('title'){{ trans('presentation.receive_title') }}@stop
-@push('css')<link rel="stylesheet" href="{{ asset('css/asset-intake.css') }}?v=26">@endpush
+@push('css')<link rel="stylesheet" href="{{ asset('css/asset-intake.css') }}?v=33">@endpush
 @section('header_right')
     @can('receive', \App\Models\Asset::class)
         <a href="{{ route('hardware.receive.create', ['sample' => 1]) }}" class="btn btn-primary"><x-icon type="plus" /> {{ trans('receiving_screen.receive_assets') }}</a>

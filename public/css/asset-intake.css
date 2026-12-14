@@ -148,7 +148,6 @@
 .receiving-screen {
     --receipt-line: var(--ui-line, #e4e1dc);
     --receipt-muted: var(--ui-muted, #615b51);
-    --receipt-tint: var(--ui-alt, #f5f4f0);
     color: var(--ui-ink, #30322f);
 }
 .receiving-intro, .receiving-history-footer, .receiving-session-heading, .receiving-entry-actions {
@@ -204,7 +203,8 @@
     border-radius: 8px;
 }
 .receiving-date > div input + label { margin-top: 8px; }
-.ui-refresh .receipt-history-actions { width: 100%; justify-content: flex-end; }
+.ui-refresh .receipt-history-intro p { margin: 4px 0 0; }
+.ui-refresh .receipt-history-actions { margin-inline-start: auto; justify-content: flex-end; }
 .ui-refresh .receipt-history-actions .receipt-history-search { width: auto; max-width: 100%; }
 .receipt-history-primary { white-space: nowrap; }
 .receipt-filter-toggle::after {
@@ -267,12 +267,6 @@
 .receipt-history-pagination::before,
 .receipt-history-pagination::after { display: none; }
 .receiving-screen .receiving-table { margin: 0; }
-.receiving-screen .receiving-table thead th { background: var(--receipt-tint); }
-.receiving-screen .receiving-table th, .receiving-screen .receiving-table td {
-    padding: 10px 12px;
-    border-color: var(--receipt-line);
-    vertical-align: middle;
-}
 .receiving-table time, .receiving-number, .receiving-count { font-variant-numeric: tabular-nums; }
 .receiving-table time, .receiving-table [scope="row"] { white-space: nowrap; }
 .receiving-screen .receiving-table .receiving-number { text-align: center; }
@@ -284,19 +278,45 @@
 .receiving-details-heading > span { color: var(--receipt-muted); }
 .receiving-details-heading > span:first-of-type { padding-inline-start: 16px; border-inline-start: 1px solid var(--receipt-line); }
 .receiving-detail-fields, .receiving-workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.receiving-workspace-grid { align-items: start; }
+.receiving-session-heading { flex-wrap: nowrap; }
+.receiving-session-heading .receiving-count { flex-shrink: 0; }
 .receiving-details-heading::before, .receiving-details-heading::after,
 .receiving-session-heading::before, .receiving-session-heading::after { display: none !important; }
 .receiving-entry-fields {
     display: grid;
-    grid-template-columns: minmax(112px, 1fr) minmax(0, 2.25fr);
-    gap: 10px 12px;
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    gap: 10px 16px;
     align-items: start;
 }
 .receiving-entry-fields > label { margin: 9px 0 0; }
-.receiving-entry-actions { justify-content: flex-start; margin-top: 16px; }
-.receiving-session { display: flex; flex-direction: column; }
-.receiving-session .box-body { display: flex; flex: 1; flex-direction: column; }
-.receiving-session .box-body > .receiving-note:last-child { margin-top: auto; padding-top: 16px; }
+.receiving-entry-fields > label i {
+    width: 16px;
+    margin-inline-end: 5px;
+    text-align: center;
+    color: var(--receipt-muted);
+}
+.receiving-entry-fields .form-control { min-width: 0; }
+.ui-refresh .receiving-entry-fields textarea.form-control { height: auto; min-height: 0; resize: vertical; }
+.receiving-condition-label { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.receiving-condition-label label { margin: 0; }
+.receiving-field-help {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--receipt-muted);
+    cursor: help;
+}
+.receiving-field-help:hover { background: var(--ui-alt); color: var(--ui-ink); }
+.receiving-field-help:focus-visible { outline: 2px solid var(--ui-focus-ring); outline-offset: -2px; }
+.receiving-entry-actions { grid-column: -2 / -1; justify-content: flex-start; margin-top: 6px; }
+body.ui-refresh #receiving-asset .receiving-entry-actions > .btn { min-height: 48px !important; }
+.receiving-save-note { margin-top: 16px; }
 .receiving-check { color: var(--ui-success, #496358); margin-right: 6px; }
 .receiving-tags { display: flex; flex-wrap: wrap; gap: 6px 22px; padding-left: 20px; }
 .receiving-screen [hidden] { display: none !important; }
@@ -308,4 +328,5 @@
     .receiving-date > div { position: static; width: 100%; }
     .receiving-details-heading > span:first-of-type { padding: 0; border: 0; }
     .receiving-entry-fields { grid-template-columns: 1fr; gap: 5px; }
+    .receiving-condition-label { min-height: 32px; }
 }

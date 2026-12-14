@@ -14,9 +14,9 @@
         <strong>{{ $riskValues ? $money(array_sum($riskValues)) : '–' }}</strong>
     </div>
     <p class="rf-note">{{ trans('dashboard_reference.recorded_cost', ['currency' => $live['currency'] ?? 'ZAR']) }}</p>
-    @include('blade.dashboard.status-area-chart', [
-        'chartId' => 'rf-risk',
+    @include('blade.dashboard.status-bar-chart', [
         'chartLabel' => $copy['risk'],
+        'chartColumns' => [trans('general.status'), $copy['value'], trans('general.assets')],
         'chartRows' => $riskRows,
         'compactAxis' => true,
     ])

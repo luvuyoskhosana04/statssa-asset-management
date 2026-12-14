@@ -46,14 +46,14 @@
 
 @push('css')
     @if ($reference || $liveDashboard)
-        <link rel="stylesheet" href="{{ asset('css/dashboard-reference.css') }}?v=57">
+        <link rel="stylesheet" href="{{ asset('css/dashboard-reference.css') }}?v=59">
     @endif
     <link rel="stylesheet" href="{{ asset('css/dashboard-modern.css') }}?v=78">
 @endpush
 
 @push('js')
     @if ($reference || $liveDashboard)
-        <script src="{{ asset('js/dashboard-reference.js') }}?v=16" defer nonce="{{ csrf_token() }}"></script>
+        <script src="{{ asset('js/dashboard-reference.js') }}?v=17" defer nonce="{{ csrf_token() }}"></script>
     @endif
     @unless ($reference || $liveDashboard)
     <script src="{{ asset('js/dashboard-tabs.js') }}?v=2" nonce="{{ csrf_token() }}"></script>

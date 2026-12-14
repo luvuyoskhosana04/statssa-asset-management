@@ -16,7 +16,7 @@ class OfficeFilter
     {
         if (! $request->attributes->has('office_filter.locations')) {
             $request->attributes->set('office_filter.locations', Location::query()
-                ->orderBy('name')->orderBy('id')->get(['id', 'name', 'parent_id', 'location_kind'])->keyBy('id'));
+                ->orderBy('name')->orderBy('id')->get(['id', 'name', 'parent_id', 'location_kind', 'state'])->keyBy('id'));
         }
 
         return $request->attributes->get('office_filter.locations');
@@ -24,8 +24,13 @@ class OfficeFilter
 
     public static function offices(Request $request): Collection
     {
-        return self::locations($request)->filter(fn (Location $location) => in_array($location->location_kind, ['head_office', 'provincial', 'district'], true)
-            || ($location->location_kind === null && $location->parent_id === null));
+        if (! $request->attributes->has('office_filter.offices')) {
+            $offices = self::locations($request)->filter(fn (Location $location) => in_array($location->location_kind, ['head_office', 'provincial', 'district'], true)
+                || ($location->location_kind === null && $location->parent_id === null));
+            $request->attributes->set('office_filter.offices', $offices);
+        }
+
+        return $request->attributes->get('office_filter.offices');
     }
 
     public static function myOffice(Request $request): ?Location

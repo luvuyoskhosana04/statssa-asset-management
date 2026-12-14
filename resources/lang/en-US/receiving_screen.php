@@ -44,6 +44,7 @@ return [
     'notes' => 'Notes (optional)',
     'time' => 'Time',
     'condition_help' => 'Required for each asset.',
+    'condition_help_label' => 'Condition help',
     'confirm' => 'Confirm receipt',
     'clear' => 'Clear inputs',
     'confirmed' => 'Confirmed this session',
@@ -60,7 +61,6 @@ return [
     'duplicate' => 'This serial number or barcode is already in the session.',
     'added' => 'Asset added to this session.',
     'save_error' => 'The receipt could not be saved. Review the entries and try again.',
-    'advanced' => 'Advanced receiving',
-    'advanced_required' => 'Use Advanced receiving to complete the additional settings required for this receipt.',
+    'available_status_required' => 'Ask an administrator to configure the Available asset status before receiving assets.',
     'discard_input' => 'The current asset has not been confirmed. Finish receiving and discard these inputs?',
 ];

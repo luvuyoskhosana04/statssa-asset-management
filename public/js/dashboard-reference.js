@@ -1,5 +1,5 @@
 (function () {
-    const chart = document.querySelector('.rf-status-chart');
+    const chart = document.querySelector('.rf-status-chart, .rf-status-bars');
     if (!chart) {
         return;
     }
@@ -47,7 +47,7 @@
         };
         point.addEventListener('click', togglePoint);
         point.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
+            if (point.tagName !== 'BUTTON' && (event.key === 'Enter' || event.key === ' ')) {
                 event.preventDefault();
                 togglePoint();
             }
@@ -87,7 +87,7 @@
             }
         });
     }, {threshold: [0, 0.2]});
-    document.querySelectorAll('.rf-status-chart, .rf-utilisation-gauge, .rf-distribution-grid').forEach((chart) => observer.observe(chart));
+    document.querySelectorAll('.rf-status-chart, .rf-status-bars, .rf-utilisation-gauge, .rf-distribution-grid').forEach((chart) => observer.observe(chart));
 })();
 
 document.querySelectorAll('.rf-utilisation-interaction').forEach((gauge) => {

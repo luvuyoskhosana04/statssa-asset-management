@@ -1,6 +1,6 @@
 @extends('layouts/default')
 @section('title'){{ trans('presentation.receive_title') }} @parent @stop
-@push('css')<link rel="stylesheet" href="{{ asset('css/asset-intake.css') }}?v=30">@endpush
+@push('css')<link rel="stylesheet" href="{{ asset('css/asset-intake.css') }}?v=34">@endpush
 @section('content')
 @php
     $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
@@ -15,7 +15,10 @@
 @endphp
 <section class="box box-default receipt-history-panel" aria-labelledby="receipt-history-heading">
     <div class="box-header with-border receipt-history-toolbar">
-        <h2 class="sr-only" id="receipt-history-heading">{{ trans('presentation.receive_audit') }}</h2>
+        <div class="receipt-history-intro">
+            <h2 class="box-title" id="receipt-history-heading">{{ trans('presentation.receive_audit') }}</h2>
+            <p class="text-muted">{{ trans('receiving_screen.history_help') }}</p>
+        </div>
         <div class="receipt-history-tools receipt-history-actions">
             <form action="{{ route('hardware.receive.index') }}" method="get" class="receipt-history-search" role="search">
                 <input type="hidden" name="per_page" value="{{ $batches->perPage() }}">
@@ -82,8 +85,8 @@
                 <a class="btn btn-link" href="{{ $clearUrl }}">{{ trans('receiving_screen.clear_filters') }}</a>
             </div>
         @endif
-        <div class="table-responsive">
-            <table class="table table-striped receipt-history-table">
+        <div class="table-responsive" tabindex="0" role="region" aria-labelledby="receipt-history-heading">
+            <table class="table table-striped table-hover receipt-history-table">
                 <thead><tr>
                     <th scope="col">{{ trans('receiving_screen.receipt_reference') }}</th>
                     <th scope="col" aria-sort="descending">{{ trans('presentation.receive_datetime') }} <span aria-hidden="true">↓</span></th>

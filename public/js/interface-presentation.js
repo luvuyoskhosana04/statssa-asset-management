@@ -173,10 +173,10 @@
         if (columns && !columns.querySelector('.asset-control-label')) columns.append(el('span', 'asset-control-label', columns.getAttribute('aria-label')));
 
     }
-    const profiles = { assetsListingTable: 'assets', licensesListingTable: 'licenses', accessoriesListingTable: 'accessories', consumablesListingTable: 'consumables', componentsListingTable: 'components', usersListingTable: 'users', maintenanceListingTable: 'maintenance', checkoutRequestsListingTable: 'requests' };
+    const profiles = { assetsListingTable: 'assets', licensesListingTable: 'licenses', accessoriesListingTable: 'accessories', consumablesListingTable: 'consumables', componentsListingTable: 'components', usersListingTable: 'users', maintenanceListingTable: 'maintenance', checkoutRequestsListingTable: 'requests', projectsListingTable: 'projects' };
     function profileFor(table) {
         const profile = profiles[table.id];
-        const paths = {assets: '/hardware', licenses: '/licenses', accessories: '/accessories', consumables: '/consumables', components: '/components', users: '/users', maintenance: '/maintenances', requests: '/requests'};
+        const paths = {assets: '/hardware', licenses: '/licenses', accessories: '/accessories', consumables: '/consumables', components: '/components', users: '/users', maintenance: '/maintenances', requests: '/requests', projects: '/projects'};
         return location.pathname.replace(/\/$/, '') === paths[profile] ? profile : null;
     }
     function pinTable(table) {
@@ -187,11 +187,19 @@
         ['snipe-table--sticky-left-1','snipe-table--sticky-left-2','snipe-table--sticky-left-3','snipe-table--sticky-left-4'].forEach(cls => table.classList.remove(cls));
         const wrapper = table.closest('.fixed-table-container');
         if (!wrapper) return;
+        if (profile === 'projects') {
+            const scrollArea = table.closest('.fixed-table-body');
+            if (scrollArea) {
+                scrollArea.tabIndex = 0;
+                scrollArea.setAttribute('role', 'region');
+                scrollArea.setAttribute('aria-labelledby', 'project-list-title');
+            }
+        }
         wrapper.querySelectorAll('[data-presentation-pin]').forEach(cell => { cell.removeAttribute('data-presentation-pin'); cell.style.removeProperty('--pin-left'); });
         if ($(table).bootstrapTable('getOptions').cardView || window.innerWidth < 768) return;
         let left = 0;
         const headers = Array.from(table.querySelectorAll('thead tr:first-child > th')).filter(h => h.offsetWidth > 0);
-        const fields = profiles[table.id] === 'requests' ? ['checkbox', 'user', 'requestable.item_name'] : ['checkbox', 'name', 'asset_tag'];
+        const fields = profile === 'requests' ? ['checkbox', 'user', 'requestable.item_name'] : ['checkbox', 'name', 'asset_tag'];
         headers.forEach((header, index) => {
             if (!fields.includes(header.dataset.field) || left > wrapper.clientWidth * .48) return;
             const cells = [header, ...Array.from(table.tBodies[0]?.rows || []).map(row => row.cells[index]).filter(Boolean)];
@@ -330,7 +338,7 @@
         tableCreateControls(table);
         assetTableControls(table);
         const key = profileFor(table), views = (window.SnipeTableViews || {})[key];
-        if (!views || !$(table).data('bootstrap.table')) { groupedTableControls(table); alignTableControls(table); return; }
+        if (!views || !$(table).data('bootstrap.table')) { groupedTableControls(table); alignTableControls(table); if (key === 'projects') pinTable(table); return; }
         const wrap = table.closest('.bootstrap-table');
         if (!wrap || wrap.querySelector('.presentation-views') || $(table).data('bootstrap.table')?.$toolbar?.[0]?.querySelector('.presentation-views')) { groupedTableControls(table); alignTableControls(table); pinTable(table); return; }
         const toolbar = el('div', 'presentation-views');

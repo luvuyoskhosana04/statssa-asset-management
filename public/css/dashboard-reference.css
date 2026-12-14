@@ -59,6 +59,48 @@
 }
 .dashboard-reference .rf-kpi{margin:.28rem 0 .6rem}
 .dashboard-reference .rf-kpi strong{font-size:clamp(21px,3vw,36px);line-height:1.13;color:var(--ui-ink,#292d29);margin-inline-end:5px}
+.dashboard-reference .rf-status-bars{
+    --rf-status-columns:minmax(0,30%) minmax(0,1fr) var(--rf-status-value-width,5ch);
+    container-type:inline-size;margin:14px 0 12px
+}
+.dashboard-reference .rf-lifecycle .rf-status-bars{--rf-status-value-width:12ch}
+.dashboard-reference .rf-status-bar-rows{margin:0;padding:0;list-style:none}
+.dashboard-reference :is(.rf-status-bar-row,.rf-status-bar-scale){
+    display:grid;grid-template-columns:var(--rf-status-columns);column-gap:clamp(6px,2.5cqi,14px);
+    padding-inline:6px
+}
+.dashboard-reference .rf-status-bar-row{
+    position:relative;align-items:center;width:100%;min-height:48px;padding-block:5px;
+    background:none;border:0;border-radius:6px;color:inherit;font:inherit;text-align:start
+}
+.dashboard-reference .rf-status-bar-row[aria-expanded=true]{background:var(--ui-alt);z-index:1}
+.dashboard-reference .rf-status-bar-row:focus-visible{outline:2px solid var(--ui-focus-ring);outline-offset:1px}
+.dashboard-reference .rf-status-bar-name{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.dashboard-reference .rf-status-bar-row .rf-track{height:13px}
+.dashboard-reference .rf-status-bar-row .rf-status-bar-fill{background:var(--rf-sage);border-radius:inherit;transform-origin:left}
+[dir=rtl] .dashboard-reference .rf-status-bar-row .rf-status-bar-fill{transform-origin:right}
+.dashboard-reference .rf-status-bar-value{text-align:end;font-variant-numeric:tabular-nums}
+.dashboard-reference .rf-status-bar-value small{display:block;color:var(--rf-muted);font-size:11px}
+.dashboard-reference .rf-status-bar-tip{
+    display:none;position:absolute;inset-inline-end:6px;inset-block-end:calc(100% + 2px);
+    max-inline-size:calc(100% - 12px);padding:5px 8px;border-radius:6px;
+    background:var(--ui-success);color:var(--rf-surface);font-size:12px;pointer-events:none
+}
+.dashboard-reference .rf-status-bar-row[aria-expanded=true] .rf-status-bar-tip{display:block}
+.dashboard-reference .rf-status-bar-scale{color:var(--rf-muted);font-size:10px;font-variant-numeric:tabular-nums}
+.dashboard-reference .rf-status-bar-scale>div{grid-column:2;position:relative;border-top:1px solid var(--rf-line);height:17px}
+.dashboard-reference .rf-status-bar-scale span{position:absolute;inset-inline-start:var(--tick);top:3px;transform:translateX(-50%)}
+[dir=rtl] .dashboard-reference .rf-status-bar-scale span{transform:translateX(50%)}
+.dashboard-reference .rf-status-bar-data{margin-top:8px;font-size:12px}
+.dashboard-reference .rf-status-bar-data summary{width:fit-content;color:var(--ui-link,#235b91);cursor:pointer}
+.dashboard-reference .rf-status-bar-data .table-responsive{margin-top:8px}
+.dashboard-reference .rf-status-bar-data tr>:not(:first-child){text-align:end}
+@container (max-width:340px){
+    .dashboard-reference .rf-status-bar-scale span:nth-child(even){display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+    .dashboard-reference .rf-status-bars.rf-chart-enter .rf-status-bar-fill{animation:rf-distribution-grow 440ms ease-out}
+}
 .dashboard-reference .rf-track{display:flex;background:var(--rf-track);height:9px;overflow:hidden;border-radius:5px}
 .dashboard-reference .rf-track>span{width:var(--fraction);flex:0 0 var(--fraction)}
 .dashboard-reference .rf-deployed{background:var(--rf-taupe)}
@@ -85,10 +127,8 @@
 .dashboard-reference .rf-table thead th{font-size:11px;text-transform:uppercase;color:var(--rf-muted)}
 .dashboard-reference .rf-table :is(td,th):not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
 .dashboard-reference .rf-table tfoot{font-weight:700}
-.dashboard-reference .rf-dashboard-table-scroll{margin-top:12px;border-radius:6px}
-.dashboard-reference .rf-dashboard-table{margin-bottom:0;font-size:13px}
-.dashboard-reference .rf-dashboard-table>thead>tr>th{padding:9px 10px;background:var(--ui-alt);color:var(--ui-ink);border-bottom:1px solid var(--rf-line);font-size:12px;font-weight:650}
-.dashboard-reference .rf-dashboard-table>:is(tbody,tfoot)>tr>*{padding:12px 10px;vertical-align:middle}
+.dashboard-reference .rf-dashboard-table-scroll{margin-top:12px}
+.dashboard-reference .rf-dashboard-table{margin-bottom:0}
 .dashboard-reference .rf-dashboard-table tfoot{background:var(--ui-alt);font-weight:700}
 .dashboard-reference .rf-stock{min-width:680px}
 .dashboard-reference .rf-stock tr>:nth-child(n+4),.dashboard-reference .rf-distribution-table tr>:nth-child(n+2){text-align:end;font-variant-numeric:tabular-nums}

@@ -234,6 +234,18 @@ class NewAssetIntakeTest extends TestCase
             ->assertViewHas('offices', fn ($offices) => $offices->pluck('id')->all() === [$otherRoom->parent_id])
             ->assertDontSee('id="receive-location"', false);
 
+        $otherRoom->update(['name' => 'Receiving Room', 'state' => null]);
+        Location::findOrFail($otherRoom->parent_id)->update(['name' => 'Pretoria District Office', 'state' => 'Gauteng']);
+        $this->get(route('hardware.receive.create', ['layout' => 'scan']))->assertOk()
+            ->assertViewHas('defaultOffice', $otherRoom->parent_id)
+            ->assertViewHas('locationGroups', [
+                'District · Gauteng' => [
+                    ['id' => $otherRoom->parent_id, 'name' => 'Pretoria District Office'],
+                    ['id' => $otherRoom->id, 'name' => 'Pretoria District Office · Receiving Room'],
+                ],
+            ])
+            ->assertDontSee('Advanced receiving');
+
         $body = $this->body() + [
             'intake_mode' => 'two_scan', 'condition' => 'good', 'location_id' => $otherRoom->parent_id,
         ];

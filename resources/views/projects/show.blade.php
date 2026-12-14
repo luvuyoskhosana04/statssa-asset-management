@@ -1,6 +1,18 @@
 @extends('projects.layout')
 @section('title'){{ $project->name }} @parent @stop
 @section('content')
+@php
+    $officeScoped = $tab === 'assets' && isset($filters['office']);
+    $summaryAssets = $officeScoped ? $project->assets->filter(fn ($asset) => ($asset->location?->id ?? 0) == $filters['office']) : $project->assets;
+    $summaryDetails = $assetDetails->only($summaryAssets->modelKeys());
+    $stageCounts = $summaryDetails->countBy('stage');
+    $stages = collect(['issued', 'stock', 'awaiting', 'other'])->mapWithKeys(fn ($stage) => [$stage => $stageCounts->get($stage, 0)])->all();
+    $awaitingReceipt = $summaryAssets->filter(fn ($asset) => strcasecmp($asset->status?->name ?? '', 'Awaiting Receipt') === 0)->count();
+    $values = $summaryDetails->whereNotNull('value')->groupBy('currency')->map->sum('value');
+    $visibleHolders = Gate::allows('view', \App\Models\User::class) ? $summaryAssets
+        ->where('assigned_type', \App\Models\User::class)->filter(fn ($asset) => $asset->assignedTo)->groupBy('assigned_to') : null;
+    $exceptionCounts = $summaryAssets->countBy(fn ($asset) => \App\Support\OperationalAssetStatuses::exceptionCategory($asset->status?->name) ?? 'other');
+@endphp
 <section class="box box-default">
     <div class="box-header with-border project-toolbar">
         <div><h2 class="box-title">{{ $project->code }}</h2> <span class="project-status project-status-{{ $project->status }}">{{ $project->present()->status() }}</span></div>
@@ -22,16 +34,63 @@
             <div><dt>{{ trans('projects.start_date') }}</dt><dd>{{ $project->start_date->translatedFormat('d M Y') }}</dd></div>
             <div><dt>{{ trans('projects.end_date') }}</dt><dd>{{ $project->end_date->translatedFormat('d M Y') }}</dd></div>
             <div><dt>{{ trans('general.data_source') }}</dt><dd>{{ trans('projects.directory_source') }}</dd></div>
+            <div><dt>{{ trans('projects.code') }}</dt><dd>{{ $project->code }}</dd></div>
             <div><dt>{{ trans('projects.office') }}</dt><dd>{{ $project->location?->name ?? trans('general.unassigned') }}</dd></div>
             <div><dt>{{ trans('general.company') }}</dt><dd>{{ $project->company?->name ?? trans('general.unassigned') }}</dd></div>
         </dl>
         @if ($project->notes)<p class="project-notes">{{ $project->notes }}</p>@endif
     </div>
 </section>
-<div class="row insight-summary-row">
-    @foreach (['assets' => $counts['assets'], 'stock' => $assetDetails->where('stage', 'stock')->count(), 'issued' => $assetDetails->where('stage', 'issued')->count(), 'overdue' => $assetDetails->where('overdue', true)->count()] as $label => $value)
-    <div class="col-sm-3"><section class="box box-default insight-summary"><div class="box-header with-border"><h2 class="box-title">{{ trans('projects.'.$label) }}</h2></div><div class="box-body"><strong class="insight-metric">{{ number_format($value) }}</strong></div></section></div>
-    @endforeach
+@if ($officeScoped)
+    <div class="project-office-heading">
+        <h2>{{ trans('projects.office_inventory', ['office' => $summaryAssets->first()?->location?->name ?? $allocationLocations->get((int) $filters['office'])?->name ?? trans('general.unassigned')]) }}</h2>
+        <a href="{{ route('projects.show', [$project, 'tab' => 'locations']) }}">{{ trans('projects.all_offices') }}</a>
+    </div>
+    <dl class="project-overview project-office-totals project-portfolio-card">
+        <div><dt>{{ trans('projects.assets') }}</dt><dd>{{ number_format($summaryAssets->count()) }}</dd></div>
+        <div><dt>{{ trans('projects.issued') }}</dt><dd>{{ number_format($stages['issued']) }}</dd></div>
+        <div><dt>{{ trans('projects.stock') }}</dt><dd>{{ number_format($stages['stock']) }}</dd></div>
+        <div><dt>{{ trans('projects.analytics_stage_receipt') }}</dt><dd>{{ number_format($awaitingReceipt) }}</dd></div>
+        <div><dt>{{ trans('projects.analytics_total_value') }}</dt><dd>@forelse($values as $currency => $cents)<div>{{ Helper::currencyDisplayLabel($currency) }} {{ number_format($cents / 100, 2) }}</div>@empty{{ trans('projects.not_recorded') }}@endforelse</dd></div>
+    </dl>
+@endif
+<div class="project-portfolio-grid {{ $officeScoped ? 'project-portfolio-pair' : '' }}">
+    @unless($officeScoped)
+    <section class="project-portfolio-card">
+        <h2>{{ trans('projects.portfolio_summary') }}</h2>
+        <dl class="project-metric-list">
+            <div><dt>{{ trans('projects.analytics_total_value') }}</dt><dd>@forelse($values as $currency => $cents)<span>{{ Helper::currencyDisplayLabel($currency) }} {{ number_format($cents / 100, 2) }}</span>@empty{{ trans('projects.not_recorded') }}@endforelse</dd></div>
+            <div><dt>{{ trans('projects.assets') }}</dt><dd>{{ number_format($summaryAssets->count()) }}</dd></div>
+            @if($counts['accessories'] !== null)<div><dt>{{ trans('projects.accessories') }}</dt><dd>{{ number_format($counts['accessories']) }}</dd></div>@endif
+            @if($counts['people'] !== null)<div><dt>{{ trans('projects.people') }}</dt><dd>{{ number_format($counts['people']) }}</dd></div>@endif
+            @if($visibleHolders !== null)<div><dt>{{ trans('projects.current_asset_holders') }}</dt><dd>{{ number_format($visibleHolders->count()) }}</dd></div>@endif
+        </dl>
+    </section>
+    @endunless
+    <section class="project-portfolio-card">
+        <h2>{{ trans('projects.assets_by_status') }}</h2>
+        @include('projects.partials.status-breakdown')
+    </section>
+    <section class="project-portfolio-card">
+        @if($officeScoped && $visibleHolders !== null)
+            <h2>{{ trans('projects.current_asset_holders') }}</h2>
+            <dl class="project-metric-list">
+                @forelse($visibleHolders as $holderAssets)
+                    <div><dt>{{ $holderAssets->first()->assignedTo->display_name }}</dt><dd>{{ number_format($holderAssets->count()) }}</dd></div>
+                @empty
+                    <div><dt>{{ trans('general.unassigned') }}</dt><dd>0</dd></div>
+                @endforelse
+            </dl>
+        @else
+            <h2>{{ trans('projects.returns_exceptions') }}</h2>
+            <dl class="project-metric-list">
+                <div><dt>{{ trans('projects.overdue') }}</dt><dd>{{ number_format($summaryDetails->where('overdue', true)->count()) }}</dd></div>
+                @foreach(['lost', 'damaged', 'transit'] as $exception)
+                    <div><dt>{{ trans('projects.analytics_'.$exception) }}</dt><dd>{{ number_format($exceptionCounts->get($exception, 0)) }}</dd></div>
+                @endforeach
+            </dl>
+        @endif
+    </section>
 </div>
 <section class="box box-default">
     <div class="box-header"><h2 id="project-details-title" class="box-title">{{ trans('projects.details_heading') }}</h2></div>
@@ -60,7 +119,7 @@
             </div>
             <div class="project-search"><label for="project-asset-search">{{ trans('general.search') }}</label><input type="search" class="form-control" id="project-asset-search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="{{ trans('projects.asset_search') }}" data-no-field-ui></div>
             <button class="btn btn-default">{{ trans('projects.analytics_apply') }}</button>
-            @if ($filters)<a class="btn btn-link" href="{{ route('projects.show', [$project, 'tab' => 'assets']) }}">{{ trans('projects.clear_filters') }}</a>@endif
+            @if (isset($filters['stage']) || isset($filters['search']))<a class="btn btn-link" href="{{ route('projects.show', [$project, 'tab' => 'assets'] + \Illuminate\Support\Arr::only($filters, ['office'])) }}">{{ trans('projects.clear_filters') }}</a>@endif
         </form>
         @can('update', $project)
         <details class="project-disclosure"><summary>{{ trans('projects.reserve') }}</summary><form method="post" action="{{ route('projects.reserve', $project) }}" class="project-reserve">@csrf<p class="help-block" id="reserve-help">{{ trans('projects.reserve_help') }}</p><label for="project-identifiers">{{ trans('projects.identifiers') }}</label><textarea rows="4" class="form-control" id="project-identifiers" name="identifiers" required maxlength="10000" aria-describedby="reserve-help">{{ old('identifiers') }}</textarea><button class="btn btn-primary" type="submit">{{ trans('projects.reserve') }}</button></form></details>

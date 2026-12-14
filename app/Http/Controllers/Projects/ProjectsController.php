@@ -24,31 +24,57 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProjectsController extends Controller
 {
     private const STATUSES = ['active', 'planned', 'suspended', 'ended'];
 
-    public function index(Request $request): View|JsonResponse
+    public function index(Request $request): View|JsonResponse|StreamedResponse
     {
         $this->authorize('view', Project::class);
         $filters = $request->validate([
             'project_status' => ['nullable', Rule::in(self::STATUSES)],
             'show' => 'nullable|in:ending,attention',
+            'office' => 'nullable|integer|min:1',
         ]);
+        $office = isset($filters['office']) ? Location::findOrFail($filters['office'])->id : null;
         if (! $request->boolean('table')) {
             $tab = $request->input('tab') === 'analytics' ? 'analytics' : 'projects';
             $request->validate(['currency' => 'nullable|string|max:50']);
+            if ($request->boolean('sample')) {
+                return view('projects.sample', ['tab' => $tab, 'screen' => $request->input('screen')]);
+            }
+
+            $analytics = BuildProjectAnalyticsAction::run($request->input('currency'), status: $filters['project_status'] ?? null, office: $office);
+            if ($request->boolean('export')) {
+                return response()->streamDownload(function () use ($analytics): void {
+                    $file = fopen('php://output', 'w');
+                    fputcsv($file, [trans('projects.result_project'), trans('projects.assets'), trans('projects.purchase_value'), trans('projects.analytics_risk'), trans('presentation.chart_currency')], escape: '');
+                    foreach ($analytics['rows'] as $row) {
+                        $name = preg_match('/^\s*[=+@-]|^[\r\n\t]/u', $row['name']) ? "'".$row['name'] : $row['name'];
+                        fputcsv($file, [$name, $row['assets'], number_format($row['value'] / 100, 2, '.', ''), number_format($row['at_risk'] / 100, 2, '.', ''), $analytics['currency']], escape: '');
+                    }
+                    fclose($file);
+                }, 'project-portfolio.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+            }
 
             return view('projects.index', [
-                'tab' => $tab, 'analytics' => $tab === 'analytics' ? BuildProjectAnalyticsAction::run($request->input('currency')) : null,
-                'projectCount' => $tab === 'projects' ? Project::count() : null, 'statuses' => self::STATUSES, 'filters' => array_filter($filters),
+                'tab' => $tab, 'analytics' => $analytics,
+                'projectCount' => $analytics['projects'], 'statuses' => self::STATUSES, 'filters' => array_filter($filters),
+                'officeOptions' => Location::where(fn ($query) => $query->whereIn('id', Project::select('location_id'))
+                    ->orWhereIn('id', Asset::whereIn('id', DB::table('project_asset')->select('asset_id')
+                        ->whereIn('project_id', Project::select('id')))->select('location_id')))->orderBy('name')->pluck('name', 'id'),
             ]);
         }
         $request->validate(['search' => 'nullable|string|max:255', 'sort' => 'nullable|string', 'order' => 'nullable|in:asc,desc']);
         $canViewPeople = Gate::allows('view', User::class);
         $canViewAccessories = Gate::allows('view', Accessory::class);
         $query = Project::query()->with('location');
+        if ($office) {
+            $query->where(fn ($scope) => $scope->where('location_id', $office)
+                ->orWhereHas('assets', fn ($assets) => $assets->where('assets.location_id', $office)));
+        }
         $today = today();
         if (isset($filters['project_status'])) {
             $query->where('status', $filters['project_status']);
@@ -61,7 +87,8 @@ class ProjectsController extends Controller
             $query->withCount(['members' => fn ($query) => $query->withTrashed()]);
         }
         if ($canViewAccessories) {
-            $query->with('accessories');
+            $query->with(['accessories' => fn ($items) => $items
+                ->when($office, fn ($allocations) => $allocations->where('project_accessory_allocations.from_location_id', $office))]);
         }
         if ($search = mb_substr(trim((string) $request->input('search')), 0, 255)) {
             $query->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('code', 'like', '%'.$search.'%'));
@@ -78,11 +105,11 @@ class ProjectsController extends Controller
             return response()->json(TableColumnFilters::handleRows([], $columns, $request));
         }
         $projects = $query->orderBy('name')->get();
-        $inventory = BuildProjectAnalyticsAction::run(projects: $projects)['inventory'];
+        $inventory = BuildProjectAnalyticsAction::run(projects: $projects, office: $office)['inventory'];
         $recordedAllocationSites = $canViewAccessories
             ? Location::whereIn('id', $projects->flatMap->accessories->pluck('pivot.from_location_id')->filter()->unique())->pluck('id')->flip()
             : collect();
-        $rows = $projects->map(function (Project $project) use ($canViewPeople, $canViewAccessories, $inventory, $today, $recordedAllocationSites) {
+        $rows = $projects->map(function (Project $project) use ($canViewPeople, $canViewAccessories, $inventory, $today, $recordedAllocationSites, $office) {
             $metrics = $inventory[$project->id];
             $assets = collect($metrics['assets']);
             $offices = $project->assets->pluck('location.id');
@@ -97,7 +124,7 @@ class ProjectsController extends Controller
                     ? trans_choice('projects.days_to_end', (int) $today->diffInDays($project->end_date)) : null,
                 'status' => $project->present()->status(), 'status_key' => $project->status,
                 'office' => $project->location?->name ?? trans('general.unassigned'),
-                'assets_count' => $project->assets->count(), 'view_url' => route('projects.show', $project),
+                'assets_count' => $project->assets->count(), 'view_url' => route('projects.show', $office ? [$project, 'office' => $office] : $project),
                 'assets_by_status' => $project->assets->groupBy(fn ($asset) => $asset->status?->name ?? trans('projects.not_recorded'))
                     ->sortKeys()->map(function ($group, $label) use ($project) {
                         $status = $group->first()->status;

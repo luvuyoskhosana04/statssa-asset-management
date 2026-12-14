@@ -106,9 +106,17 @@
 .ui-refresh .bootstrap-table .fixed-table-toolbar li.dropdown-item-marker label{color:var(--ui-ink)!important;border-radius:7px}
 .ui-refresh .bootstrap-table .fixed-table-toolbar li.dropdown-item-marker label:hover{background:var(--ui-soft)!important}
 .ui-refresh .table{color:var(--ui-ink)}
-.ui-refresh .table>thead>tr>th{font-size:12px;font-weight:600;background:var(--ui-alt);color:var(--ui-muted);border-bottom:1px solid var(--ui-line)!important}
-.ui-refresh .table>tbody>tr>td{padding-top:11px;padding-bottom:11px;border-top-color:var(--ui-line)!important;vertical-align:middle}
-.ui-refresh .table-hover>tbody>tr:hover>td{background:var(--ui-soft)!important}
+.ui-refresh .table>thead>tr>:is(th,td){font-size:12px;font-weight:600;background:var(--ui-alt);color:var(--ui-ink);border-bottom:1px solid var(--ui-line)!important}
+.ui-refresh .table>:is(tbody,tfoot)>tr>:is(th,td){border-top-color:var(--ui-line)!important;vertical-align:middle}
+.ui-refresh .table:not(.table-condensed)>tbody>tr>:is(th,td){padding-block:11px}
+.ui-refresh .table>tbody>tr>th[scope=row]{background-color:transparent}
+.ui-refresh .table:where(:not(.table-striped))>tbody>tr:nth-of-type(odd){background-color:var(--table-stripe-bg-alt)}
+.ui-refresh .table:where(:not(.table-striped))>tbody>tr:nth-of-type(even){background-color:var(--table-stripe-bg)}
+.ui-refresh .table-hover>tbody>tr:not(.selected):hover>:is(th,td){background-color:var(--ui-soft)!important}
+.ui-refresh .table-responsive:not(table):has(>.table){border-radius:11px}
+.ui-refresh .table-responsive>.table{margin-bottom:0}
+.ui-refresh .table>thead>tr:first-child>:first-child{border-start-start-radius:11px}
+.ui-refresh .table>thead>tr:first-child>:last-child{border-start-end-radius:11px}
 .ui-refresh .fixed-table-container{border-color:var(--ui-line)!important;border-radius:11px}
 .ui-refresh .fixed-table-container .fixed-table-header{border-radius:10px 10px 0 0;border-bottom-color:var(--ui-line)}
 .ui-refresh .fixed-table-toolbar{padding-bottom:7px}
@@ -1096,23 +1104,46 @@ body.ui-refresh .presentation-table tbody tr.selected [data-presentation-pin]{ba
 .ui-refresh .insight-bars:focus-visible{outline:2px solid var(--ui-accent);outline-offset:4px}
 
 /* Receiving history and draft batches follow the standard table controls. */
-.ui-refresh .receipt-page-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.ui-refresh .receipt-page-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ui-refresh .receipt-detail-panel .receipt-history-toolbar::before,.ui-refresh .receipt-detail-panel .receipt-history-toolbar::after{display:none}
+.ui-refresh .receipt-detail-panel .box-header,.ui-refresh .receipt-detail-panel .box-body{padding:clamp(12px,2vw,20px)}
+.ui-refresh .receipt-detail-panel .box-header>.box-title{padding-inline-end:0}
+.ui-refresh .receipt-detail-panel .box-header>.help-block{margin:5px 0 0}
 .ui-refresh .receipt-history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .ui-refresh .receipt-history-tools,.ui-refresh .receipt-history-search{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ui-refresh .receipt-history-search .form-control{width:280px}
 .ui-refresh .receipt-history-panel .box-body{padding:20px}
-.ui-refresh .receipt-history-table th,.ui-refresh .receipt-history-table td{padding:16px 12px;vertical-align:middle}
 .ui-refresh .receipt-subtext{display:block;color:var(--ui-muted);font-size:11px;font-weight:400;margin-top:5px;line-height:1.5;overflow-wrap:anywhere}
 .ui-refresh .receipt-history-empty{text-align:center;padding:56px 20px!important;color:var(--ui-muted)}
 .ui-refresh .receipt-history-pagination{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .ui-refresh .receipt-history-pagination .pagination{margin:0}
 .ui-refresh .receipt-history-table tr:target>*{background:var(--ui-soft)!important}
 .ui-refresh .receipt-local-time{display:block;min-width:160px;font-variant-numeric:tabular-nums;line-height:1.6}
-.ui-refresh .receipt-metadata{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:20px;margin-bottom:24px}
-.ui-refresh .receipt-metadata dt{font-size:12px;font-weight:400;color:var(--ui-muted);margin-bottom:8px}
-.ui-refresh .receipt-metadata dd{font-weight:600;font-size:14px}
-.ui-refresh .receipt-detail-table td,.ui-refresh .receipt-detail-table th{padding:16px 12px;vertical-align:top;min-width:110px}
-.ui-refresh .receipt-detail-table .receipt-saved-note{white-space:pre-wrap;min-width:180px;max-width:300px;overflow-wrap:anywhere}
+.ui-refresh .receipt-metadata{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(23%,215px)),1fr));gap:10px;margin:0}
+.ui-refresh .receipt-metadata>div{min-width:0;padding:12px;background:var(--ui-alt);border:1px solid var(--ui-line);border-radius:8px}
+.ui-refresh .receipt-metadata dt{font-size:12px;font-weight:500;color:var(--ui-muted);margin-bottom:4px}
+.ui-refresh .receipt-metadata dd{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.ui-refresh .receipt-metadata .receipt-local-time{min-width:0}
+.ui-refresh .receipt-assets-body{container-type:inline-size}
+.ui-refresh .receipt-detail-table{margin:0}
+.ui-refresh .receipt-detail-table>tbody>tr>:is(th,td){vertical-align:top;overflow-wrap:anywhere}
+.ui-refresh .receipt-detail-table :is(.receipt-asset-identity,.receipt-asset-delivery){width:23%}
+.ui-refresh .receipt-detail-table .receipt-asset-notes{width:16%}
+.ui-refresh .receipt-detail-table .receipt-asset-delivery .receipt-subtext:first-of-type{margin-top:0}
+.ui-refresh .receipt-detail-table .receipt-subtext{font-size:12px}
+.ui-refresh .receipt-detail-table .receipt-saved-note{white-space:pre-wrap}
+.ui-refresh .receipt-cell-label{display:none}
+@container (max-width:740px){
+    .ui-refresh .receipt-detail-table,.ui-refresh .receipt-detail-table>tbody{display:block}
+    .ui-refresh .receipt-detail-table>thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .ui-refresh .receipt-detail-table>tbody{display:grid;gap:12px}
+    .ui-refresh .receipt-detail-table>tbody>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--ui-line);border-radius:10px;overflow:hidden}
+    .ui-refresh .receipt-detail-table>tbody>tr>:is(td,th){display:block;width:auto;min-width:0;padding:10px 12px;border:0}
+    .ui-refresh .receipt-detail-table :is(.receipt-asset-identity,.receipt-asset-delivery,.receipt-asset-notes,.receipt-asset-actions){grid-column:1/-1}
+    .ui-refresh .receipt-detail-table .receipt-asset-identity{background:var(--ui-alt);border-bottom:1px solid var(--ui-line)}
+    .ui-refresh .receipt-detail-table .receipt-asset-actions{padding-top:0}
+    .ui-refresh .receipt-cell-label{display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:var(--ui-muted)}
+}
 .ui-refresh .receipt-draft-table{min-width:850px}
 .ui-refresh .receipt-draft-table th,.ui-refresh .receipt-draft-table td{padding:14px 12px;vertical-align:top}
 .ui-refresh .receipt-draft-table td:nth-child(2){min-width:180px}
@@ -1122,7 +1153,7 @@ body.ui-refresh .presentation-table tbody tr.selected [data-presentation-pin]{ba
 .ui-refresh .receipt-draft-footer{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .ui-refresh .receipt-draft-footer .help-block{margin:0;max-width:620px}
 .ui-refresh .receipt-row-error{font-size:12px;line-height:1.5;margin:10px 0 0;max-width:180px}
-@media(max-width:767px){.ui-refresh .receipt-history-tools,.ui-refresh .receipt-history-search{width:100%}.ui-refresh .receipt-history-search .form-control{flex:1;min-width:120px;width:auto}.ui-refresh .receipt-metadata{grid-template-columns:repeat(2,minmax(120px,1fr))}.ui-refresh .receipt-history-panel .box-body{padding:12px}}
+@media(max-width:767px){.ui-refresh .receipt-history-tools,.ui-refresh .receipt-history-search{width:100%}.ui-refresh .receipt-history-search .form-control{flex:1;min-width:120px;width:auto}.ui-refresh .receipt-history-panel .box-body{padding:12px}}
 
 /* Purchase-cost history uses a dotted area with exact, keyboard-accessible values. */
 .ui-refresh .cost-timeline{position:relative;margin:24px 0 12px}.ui-refresh .cost-timeline-chart{position:relative;padding-left:48px}

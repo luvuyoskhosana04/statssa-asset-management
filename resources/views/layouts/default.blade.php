@@ -46,7 +46,7 @@
     @endif
 
 
-        <link rel="stylesheet" href="{{ asset('css/interface-refresh.css') }}?v=111">
+        <link rel="stylesheet" href="{{ asset('css/interface-refresh.css') }}?v=113">
         <link rel="stylesheet" href="{{ asset('css/icon-states.css') }}?v=3">
         <link rel="stylesheet" href="{{ asset('css/stats-sa-theme.css') }}?v=104">
 
@@ -1261,7 +1261,7 @@
             window.SnipePresentation.restored_form_input = @json(session()->has('_old_input'));
             window.SnipeTableViews = @json(\App\Presenters\Presenter::tableViews());
         </script>
-        <script defer src="{{ asset('js/interface-presentation.js') }}?v=48" nonce="{{ csrf_token() }}"></script>
+        <script defer src="{{ asset('js/interface-presentation.js') }}?v=49" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/table-column-filters.js') }}?v=7" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/table-pagination.js') }}?v=1" nonce="{{ csrf_token() }}"></script>
         <script defer src="{{ asset('js/interface-motion.js') }}?v=10" nonce="{{ csrf_token() }}"></script>

@@ -67,6 +67,17 @@
                     </x-slot:input>
                 </x-form.row>
 
+                <x-form.row :label="trans('presentation.chart_location_province')" :help_text="trans('presentation.location_province_help')" :$item name="state" input_div_class="col-md-7">
+                    <x-slot:input>
+                        <input class="form-control" id="state" name="state" value="{{ old('state', $item->state) }}" list="location-provinces" maxlength="191" aria-describedby="state-help">
+                        <datalist id="location-provinces">
+                            @foreach (\App\Support\DashboardLocationProvinces::PROVINCES as $province)
+                                <option value="{{ $province }}"></option>
+                            @endforeach
+                        </datalist>
+                    </x-slot:input>
+                </x-form.row>
+
                 <x-form.row :label="trans('intake.room_number')" :$item name="room_number" maxlength="64" />
 
                 <x-input.user-select
@@ -102,7 +113,7 @@
                     input_div_class="col-md-2"
                 />
 
-                <x-form.address :item="$item" :state-label="trans('presentation.chart_location_province')" :state-help="trans('presentation.location_province_help')" />
+                <x-form.address :item="$item" :has-state="false" />
 
                 @if ($snipeSettings->ldap_enabled == 1)
                     <x-form.row

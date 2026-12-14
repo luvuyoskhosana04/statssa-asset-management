@@ -107,6 +107,38 @@ class ProjectWorkflowTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('projects.index', ['tab' => 'analytics']))->assertForbidden();
     }
 
+    public function test_portfolio_location_filter_scopes_directory_values_and_csv(): void
+    {
+        $user = User::factory()->admin()->create();
+        $this->actingAs($user);
+        $project = Project::factory()->create();
+        $office = \App\Models\Location::factory()->create(['currency' => 'ZAR']);
+        $otherOffice = \App\Models\Location::factory()->create(['currency' => 'ZAR']);
+        foreach ([[$office, 12], [$otherOffice, 70]] as [$location, $amount]) {
+            $asset = Asset::factory()->create(['location_id' => $location->id, 'purchase_cost' => $amount]);
+            $project->assets()->attach($asset, ['original_status_id' => $asset->status_id, 'reserved_by' => $user->id]);
+        }
+
+        $scope = ['office' => $office->id, 'currency' => 'ZAR'];
+        $this->get(route('projects.index', ['tab' => 'analytics'] + $scope))
+            ->assertOk()->assertViewHas('analytics', fn ($data) => $data['assets'] === 1 && $data['value'] === 1200);
+        $this->getJson(route('projects.index', ['table' => 1] + $scope))
+            ->assertOk()->assertJsonPath('rows.0.assets_count', 1)->assertJsonPath('rows.0.purchase_values', ['R 12.00']);
+        $this->get(route('projects.index', ['tab' => 'analytics', 'export' => 1] + $scope))
+            ->assertOk()->assertDownload('project-portfolio.csv');
+    }
+
+    public function test_reference_project_views_use_sample_data_without_creating_records(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        foreach ([[], ['tab' => 'analytics'], ['screen' => 'project'], ['screen' => 'office']] as $view) {
+            $this->get(route('projects.index', ['sample' => 1] + $view))
+                ->assertOk()->assertSee('Sample data')->assertSee('Consumer Price Collection 2026');
+        }
+        $this->assertDatabaseCount('projects', 0);
+        $this->assertDatabaseCount('assets', 0);
+    }
+
     public function test_analytics_excludes_other_companies(): void
     {
         $this->settings->enableMultipleFullCompanySupport();
@@ -178,7 +210,10 @@ class ProjectWorkflowTest extends TestCase
     public function test_directory_is_readonly_even_for_managers(): void
     {
         [$manager, $project] = $this->context();
-        $this->get(route('projects.index'))->assertOk()->assertSee('projectsListingTable')->assertDontSee('href="'.route('projects.create').'"', false)->assertDontSee('project-directory');
+        $this->get(route('projects.index'))->assertOk()
+            ->assertSee('projectsListingTable')
+            ->assertDontSee('href="'.route('projects.create').'"', false)
+            ->assertDontSee('href="'.route('projects.edit', $project).'"', false);
         $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['name' => $project->name]);
         $this->get(route('projects.show', $project))->assertOk();
         $this->get(route('projects.create'))->assertForbidden();

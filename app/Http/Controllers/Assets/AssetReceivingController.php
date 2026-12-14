@@ -20,6 +20,7 @@ use App\Models\Company;
 use App\Models\Location;
 use App\Models\Setting;
 use App\Models\Statuslabel;
+use App\Support\DashboardLocationProvinces;
 use App\Support\OfficeFilter;
 use App\Support\ReceivingOrderDetails;
 use App\Support\ReceivingSample;
@@ -146,9 +147,12 @@ class AssetReceivingController extends Controller
         if (! $draft && ($request->boolean('sample') || $request->query('layout') === 'scan')) {
             $sample = $request->boolean('sample');
             $activeOffice = $sample ? null : OfficeFilter::selected($request);
-            $offices = $sample
-                ? collect([(object) ['id' => 'head', 'name' => 'Head Office'], (object) ['id' => 'durban', 'name' => 'Durban Office']])
-                : ($activeOffice ? collect([$activeOffice]) : OfficeFilter::offices($request));
+            $locationGroups = $sample
+                ? [
+                    trans('presentation.location_kind_head_office') => [['id' => 'head', 'name' => 'Head Office']],
+                    trans('presentation.location_kind_provincial').' · '.DashboardLocationProvinces::PROVINCES['kwazulu-natal'] => [['id' => 'durban', 'name' => 'Durban Office']],
+                ]
+                : $this->scanLocationGroups($request);
             $models = $sample
                 ? collect([(object) ['id' => 'latitude', 'name' => 'Dell Latitude 7450']])
                 : AssetModel::whereHas('category', fn ($q) => $q->where('category_type', 'asset'))->orderBy('name')->get(['id', 'name']);
@@ -158,7 +162,7 @@ class AssetReceivingController extends Controller
                 fn ($condition) => [$condition => trans($condition === 'fair' ? 'intake.condition_fair' : 'presentation.receive_condition_'.$condition)]
             );
 
-            return view('hardware.receive-scan', compact('sample', 'offices', 'models', 'defaultOffice', 'defaultStatus', 'conditions'));
+            return view('hardware.receive-scan', compact('sample', 'locationGroups', 'models', 'defaultOffice', 'defaultStatus', 'conditions'));
         }
 
         $savedDraft = $draft ? DB::table('asset_receiving_drafts')->where('id', $draft)->where('user_id', auth()->id())->first() : null;
@@ -202,6 +206,36 @@ class AssetReceivingController extends Controller
             ),
             'defaultStatus' => $statusIds->get('Available'),
         ]);
+    }
+
+    private function scanLocationGroups(Request $request): array
+    {
+        $locations = OfficeFilter::locations($request);
+        $scope = OfficeFilter::ids($request);
+        $provinces = DashboardLocationProvinces::resolve($locations);
+        $offices = OfficeFilter::offices($request);
+        $groups = [];
+
+        foreach ($scope === null ? $locations : $locations->only($scope) as $location) {
+            if (! $offices->has($location->id) && $location->location_kind !== 'room') {
+                continue;
+            }
+
+            $office = OfficeFilter::officeAncestors($request, $location->id)[0] ?? null;
+            $kind = $office?->location_kind ?? ($office ? 'general' : 'room');
+            $province = $provinces[$location->id]['label'] ?? null;
+            $label = trans('presentation.location_kind_'.$kind);
+            if ($province && $kind !== 'head_office') {
+                $label .= ' · '.$province;
+            }
+
+            $name = $office && $office->id !== $location->id
+                ? $office->name.' · '.$location->name
+                : $location->name;
+            $groups[$label][] = ['id' => $location->id, 'name' => $name];
+        }
+
+        return $groups;
     }
 
     public function orderDetails(LookupReceivingOrderRequest $request): JsonResponse

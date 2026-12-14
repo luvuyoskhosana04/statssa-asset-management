@@ -33,6 +33,7 @@ return [
     'utilisation_gauge_scope' => 'Checked Out to Locations, Users & Reserved for Projects',
     'utilisation_gauge_help' => 'Assets checked out to locations or users, or reserved for projects, as a share of those assets plus assets ready to deploy. Each asset is counted once.',
     'status_chart_label' => 'Number of assets by current status',
+    'status_share' => 'Share',
     'status_point_detail' => ':count assets · :share',
     'gauge_detail' => ':deployed of :eligible eligible assets deployed',
     'utilisation_week' => '1 percentage point higher than last week',
