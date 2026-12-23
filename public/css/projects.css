@@ -24,17 +24,12 @@ body.ui-refresh .box-header.project-list-header{padding-block:8px;row-gap:8px}
 .project-directory-dates>div>span{font-size:.9em;color:var(--ui-muted,#615b51)}
 .project-directory-value{white-space:nowrap;font-variant-numeric:tabular-nums}
 .project-directory-value strong{display:block}
-.project-directory-statuses{display:flex;inline-size:120px;height:17px;border-radius:5px;overflow:hidden;background:var(--ui-line)}
-.project-directory-statuses>.project-directory-status-segment{flex-basis:0;min-width:0;height:100%;padding:0;border:0;appearance:none;cursor:pointer;background:var(--ui-chart-series-3,#969286)}
-.project-directory-status-segment+.project-directory-status-segment{box-shadow:-1px 0 0 var(--ui-surface)}
-.project-directory-status-segment:hover{filter:brightness(.9)}
-.project-directory-status-segment:focus-visible{outline:2px solid var(--ui-ink,#30322f);outline-offset:-2px}
-.project-directory-statuses>.project-directory-status-segment[data-tone=deployable]{background-color:var(--ui-chart-series-1,#647d6c)}
-.project-directory-statuses>.project-directory-status-segment[data-tone=reserved]{background-color:var(--ui-chart-series-2,#a08d68)}
-.project-directory-statuses>.project-directory-status-segment[data-tone=pending]{background-color:var(--ui-warning,#745f30)}
-.project-directory-statuses>.project-directory-status-segment[data-tone=archived]{background-color:var(--ui-chart-series-6,#645e53)}
-.project-directory-statuses>.project-directory-status-segment[data-tone=lost]{background-color:var(--stats-terracotta-500,#b98275)}
-.project-directory-statuses>.project-directory-status-segment[data-tone=transit]{background-color:var(--ui-chart-series-5,#829a89)}
+.project-directory-availability{display:inline-grid;align-items:center;inline-size:120px;min-block-size:30px;padding:0;border:0;appearance:none;background:transparent}
+.project-directory-availability-track,.project-directory-availability-fill{display:block;block-size:12px;border-radius:5px}
+.project-directory-availability-track{overflow:hidden;background:var(--ui-line)}
+.project-directory-availability-fill{background:var(--ui-chart-series-1,#647d6c)}
+.project-directory-availability:hover .project-directory-availability-fill{filter:brightness(.9)}
+.project-directory-availability:focus-visible{outline:2px solid var(--ui-ink,#30322f);outline-offset:2px}
 .project-directory-status-tooltip{position:fixed;inset:auto;margin:0;max-width:min(260px,calc(100vw - 16px));padding:6px 10px;border:1px solid var(--ui-line,#e4e1dc);border-radius:6px;background:var(--ui-surface,#fff);color:var(--ui-ink,#30322f);font-size:12px;box-shadow:0 3px 12px #0002}
 #projectsListingTable td:is(.project-directory-number,.project-directory-attention){font-variant-numeric:tabular-nums}
 .ui-refresh #projectsListingTable>tbody>tr>:is(td,th){padding-block:8px}
@@ -146,7 +141,8 @@ body.ui-refresh .project-index-tabs{overflow:visible;flex-wrap:wrap}
 }
 .project-status-breakdown .analytics-stage-list{min-width:140px;flex:1}
 .project-status-breakdown .analytics-stage-list>div{margin:0}
-.project-status-breakdown .analytics-stage-list dt{display:block;line-height:1.3}
+.project-status-breakdown .analytics-stage-list dt{display:grid;grid-template-columns:8px minmax(0,1fr);align-items:start;gap:8px;min-width:0;line-height:1.3}
+.project-status-breakdown .analytics-stage-dot{margin-block-start:4px}
 .project-status-breakdown .analytics-stage-list dd small{margin-left:4px;min-width:0}
 .project-status-ring{width:90px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:var(--ui-line);flex:none}
 .project-status-ring>div{display:grid;place-content:center;text-align:center;width:69%;aspect-ratio:1;border-radius:50%;background:var(--ui-surface);line-height:1.12}

@@ -14,6 +14,7 @@ use App\Models\PredefinedKit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 /**
  *  @author [D. Minaev.] [<dmitriy.minaev.v@gmail.com>]
@@ -169,7 +170,7 @@ class PredefinedKitsController extends Controller
     {
         $this->authorize('view', PredefinedKit::class);
         $kit = PredefinedKit::findOrFail($kit_id);
-        $licenses = $kit->licenses;
+        $licenses = $kit->licenses->filter(fn ($license) => Gate::allows('view', $license));
 
         return (new PredefinedKitsTransformer)->transformElements($licenses, $licenses->count());
     }
@@ -337,7 +338,7 @@ class PredefinedKitsController extends Controller
     {
         $this->authorize('view', PredefinedKit::class);
         $kit = PredefinedKit::findOrFail($kit_id);
-        $consumables = $kit->consumables;
+        $consumables = $kit->consumables->filter(fn ($consumable) => Gate::allows('view', $consumable));
 
         return (new PredefinedKitsTransformer)->transformElements($consumables, $consumables->count());
     }
@@ -417,7 +418,7 @@ class PredefinedKitsController extends Controller
     {
         $this->authorize('view', PredefinedKit::class);
         $kit = PredefinedKit::findOrFail($kit_id);
-        $accessories = $kit->accessories;
+        $accessories = $kit->accessories->filter(fn ($accessory) => Gate::allows('view', $accessory));
 
         return (new PredefinedKitsTransformer)->transformElements($accessories, $accessories->count());
     }

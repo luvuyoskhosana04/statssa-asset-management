@@ -33,7 +33,7 @@
 {{-- Page content --}}
 @section('content')
     <x-container>
-        <x-box name="users" sr_only_title>
+        <x-box name="users" class="record-list" sr_only_title>
             @php
                 $upcomingOffboarding = request('offboarding') === 'upcoming';
                 $offboardingFields = ['end_date'];

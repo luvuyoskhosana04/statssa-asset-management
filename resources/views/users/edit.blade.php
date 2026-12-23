@@ -15,7 +15,7 @@
 {{-- Page content --}}
 @section('content')
 
-    <x-container class="col-md-8 col-md-offset-2">
+    <x-container class="col-lg-10 col-lg-offset-1 col-md-12">
         {{-- novalidate: this form is wired to jQuery Validate (see the
              snipeValidatorOptions block in layouts/default.blade.php) which
              handles required, url, email, and complexity rules. Without
@@ -24,7 +24,7 @@
              popup on the first invalid field, so jQuery Validate never gets
              a chance to walk the whole form and highlight every empty
              required field at once. --}}
-        <x-form data-stepper="user" data-editing="{{ $user->exists ? 'true' : 'false' }}"
+        <x-form class="form-horizontal record-editor" data-required-only
             id="userForm"
             :item="$user"
             :route="isset($user->id) ? route('users.update', ['user' => $user->id]) : route('users.store')"
@@ -37,20 +37,9 @@
                 </x-slot:tabnav>
 
                 <x-slot:tabpanes>
-                    <x-tabs.pane name="info" class="active in">
-                <!-- First Name -->
-                        <x-form.row
-                            :label="trans('general.first_name')"
-                            name="first_name"
-                            :item="$user"
-                        />
-
-                <!-- Last Name -->
-                        <x-form.row
-                            :label="trans('general.last_name')"
-                            name="last_name"
-                            :item="$user"
-                        />
+                    <x-tabs.pane name="info" class="active in user-information">
+                    <div class="user-field-grid user-account-fields">
+                        <h3>{{ trans('admin/users/general.account_access') }}</h3>
 
                 <!-- Username -->
                         <x-form.row :label="trans('admin/users/table.username')" name="username" :item="$user">
@@ -225,7 +214,12 @@
                             </x-form.row>
                 @endif
 
-                  <!-- Email -->
+                    </div>
+
+                    <div class="user-communication user-field-grid">
+                        <h3>{{ trans('admin/users/general.communication') }}</h3>
+
+                        <!-- Email -->
                         <x-form.row :label="trans('admin/users/table.email')" name="email" :item="$user">
                             <x-slot:input>
                                 @if ((! Gate::allows('canEditAuthFields', $user)) || ((! Gate::allows('editableOnDemo')) && ($user->id)))
@@ -260,6 +254,7 @@
                                 :disabled="true"
                             />
                         @endif
+                    </div>
 
                   {{-- Avatar upload is hidden when editing an existing user in demo mode
                        (would otherwise let visitors overwrite arbitrary users' avatars).
@@ -277,25 +272,24 @@
                           </x-slot:input>
                       </x-form.row>
                   @endif
+                  @include('users.partials.hr-information')
 
+                  <!-- Additional information disclosure -->
 
-                  <!-- begin optional disclosure arrow stuff -->
-
-                      <div class="col-md-12">
+                      <div class="col-md-12 user-additional-info">
 
                       <fieldset>
 
                           <x-form.legend>
                               <h4 id="optional_user_details" class="remember-toggle">
                                   <x-icon type="caret-down" class="fa-fw" id="toggle-arrow-optional_user_details" />
-                                  {{ trans('admin/hardware/form.optional_infos') }}
+                                  {{ trans('admin/users/general.additional_information') }}
                               </h4>
                           </x-form.legend>
 
                           <div class="col-md-12 toggle-content-optional_user_details">
 
-                              <!-- everything here should be what is considered optional -->
-                              <br>
+                              <div class="user-field-grid user-additional-fields">
 
                               <!-- Display Name -->
                               {{-- Custom input slot because we need getRawOriginal
@@ -387,22 +381,6 @@
                                   </x-slot:input>
                               </x-form.row>
 
-                              <!-- Employee Number -->
-                              <x-form.row
-                                  :label="trans('general.employee_number')"
-                                  name="employee_num"
-                                  :item="$user"
-                              />
-
-
-                              <!-- Jobtitle -->
-                              <x-form.row
-                                  :label="trans('admin/users/table.title')"
-                                  name="jobtitle"
-                                  :item="$user"
-                              />
-
-
                               <!-- Manager -->
                               <x-input.user-select
                                   :label="trans('admin/users/table.manager')"
@@ -423,20 +401,6 @@
                                       </select>
                                   </x-slot:input>
                               </x-form.row>
-
-                              <x-form.row
-                                  :label="trans('general.start_date')"
-                                  name="start_date"
-                                  type="datepicker"
-                                  :item="$user"
-                              />
-
-                              <x-form.row
-                                  :label="trans('general.end_date')"
-                                  name="end_date"
-                                  type="datepicker"
-                                  :item="$user"
-                              />
 
                               <!-- VIP checkbox -->
                               <x-form.checkbox-row
@@ -476,16 +440,6 @@
                                   name="phone"
                                   type="tel"
                                   input_icon="phone"
-                                  input_group_addon="left"
-                                  :item="$user"
-                              />
-
-                              <!-- Mobile -->
-                              <x-form.row
-                                  :label="trans('admin/users/table.mobile')"
-                                  name="mobile"
-                                  type="tel"
-                                  input_icon="mobile"
                                   input_group_addon="left"
                                   :item="$user"
                               />
@@ -614,6 +568,7 @@
                                       @endif
                                   </x-slot:input>
                               </x-form.row>
+                              </div>
                           </div>
 
                     </fieldset>
@@ -640,9 +595,10 @@
               @endif
 
               @if (auth()->user()->isSuperUser() || auth()->user()->isAdmin() || (auth()->id() !== $user->id && !$user->isSuperUser()))
-                  <div class="col-md-12">
+                  <section class="user-permission-panel" aria-labelledby="user-permissions-heading">
+                      <h3 id="user-permissions-heading">{{ trans('general.permissions') }}</h3>
                       @include('partials.forms.edit.permissions-base', ['use_inherit' => true, 'groupPermissions' => $userPermissions])
-                  </div>
+                  </section>
               @endif
 
                     </x-tabs.pane>
@@ -663,4 +619,16 @@
         </x-form>
     </x-container>
 @stop
+
+@push('js')
+    <script nonce="{{ csrf_token() }}">
+        document.querySelector('[data-id-number-toggle]').addEventListener('click', function () {
+            const input = document.getElementById(this.getAttribute('aria-controls'));
+            const reveal = input.type === 'password';
+            input.type = reveal ? 'text' : 'password';
+            this.setAttribute('aria-pressed', String(reveal));
+            this.textContent = reveal ? this.dataset.hideLabel : this.dataset.revealLabel;
+        });
+    </script>
+@endpush
 

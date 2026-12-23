@@ -79,11 +79,13 @@
     }
     function update(record, validate) {
         var control = record.control, filled = hasValue(control), checked = false;
+        var requiredOnly = control.form?.hasAttribute('data-required-only');
+        var isRequired = required(control);
         record.shell.classList.toggle('is-field-empty',!filled);
         record.shell.classList.toggle('is-field-disabled',control.disabled || control.readOnly);
         if (record.dateButton) record.dateButton.disabled = control.disabled || control.readOnly;
         if (record.label && !['checkbox','radio'].includes(control.type)) {
-            var suffix = required(control) ? '' : ' '+text('field_optional');
+            var suffix = isRequired || requiredOnly || control.hasAttribute('data-hide-optional-label') ? '' : ' '+text('field_optional');
             var nextLabel = record.title+suffix;
             if (!record.labelCopy) { record.labelCopy = node('span','ui-field-label-copy'); record.inset.appendChild(record.labelCopy); }
             if (record.labelCopy.textContent !== nextLabel) record.labelCopy.textContent = nextLabel;
@@ -103,12 +105,13 @@
         setSuccess(record, checked);
         var fieldValidator = jqValidator(control);
         var invalid = control.getAttribute('aria-invalid') === 'true' || !!(fieldValidator && fieldValidator.invalid[control.name]) || !!control.closest('.has-error') || (record.touched && !control.validity.valid);
-        var missingRequired = invalid && required(control) && !filled && !control.disabled;
-        if (missingRequired && !record.requiredChip) {
+        var missingRequired = invalid && isRequired && !filled && !control.disabled;
+        var showRequired = missingRequired || (requiredOnly && isRequired && !control.disabled);
+        if (showRequired && !record.requiredChip) {
             record.requiredChip = node('span','ui-field-required-chip',text('form_required'));
             (record.inset || record.shell).appendChild(record.requiredChip);
         }
-        if (record.requiredChip) record.requiredChip.hidden = !missingRequired;
+        if (record.requiredChip) record.requiredChip.hidden = !showRequired;
         record.shell.classList.toggle('is-required-missing',missingRequired);
         if (fieldValidator) fieldValidator.errorsFor(control).each(function () { this.classList.toggle('ui-required-message-replaced',missingRequired); });
         if (!jqValidator(control) && !control.dataset.fieldVerification && record.touched) {
@@ -145,7 +148,13 @@
         shell.classList.toggle('is-textarea-field',control.tagName === 'TEXTAREA'); shell.classList.toggle('is-file-field',control.type === 'file');
         shell.classList.toggle('is-special-field',['color','range'].includes(control.type));
         control.classList.add('ui-field-control'); if (!control.id) control.id = 'ui-field-'+(++sequence);
-        if (label && !label.contains(host) && !label.classList.contains('btn')) { label.classList.add('ui-field-original-label'); label.htmlFor = control.id; }
+        if (label && !label.contains(host) && !label.classList.contains('btn')) {
+            label.classList.add('ui-field-original-label');
+            label.htmlFor = control.id;
+            if (form?.hasAttribute('data-required-only') && control.getAttribute('aria-label') === control.name) {
+                control.removeAttribute('aria-label');
+            }
+        }
         var record = {control:control,shell:shell,tick:tick,inset:inset,title:title,label:label,touched:false,timer:null}; records.set(control,record);
         window.InterfaceForms?.guideControl?.(control); example(control,title);
         if (control.type === 'date' || control.type === 'datetime-local') {

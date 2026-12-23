@@ -1,175 +1,97 @@
 @extends('layouts/edit-form', [
-    'createText' =>  trans('admin/kits/general.create'),
-    'updateText' =>   trans('admin/kits/general.update'),
+    'requiredOnly' => true,
+    'createText' => trans('admin/kits/general.create'),
+    'updateText' => trans('admin/kits/general.update'),
     'helpTitle' => trans('admin/kits/general.about_kits_title'),
     'helpText' => trans('admin/kits/general.about_kits_text'),
-    'formAction' => (isset($item->id)) ? route('kits.update', ['kit' => $item->id]) : route('kits.store'),
+    'container_classes' => 'col-lg-10 col-lg-offset-1 col-md-12',
+    'formAction' => route('kits.update', $item),
 ])
 
-{{-- Page content --}}
 @section('inputFields')
-<div class="kit-definition-help"><p class="kit-eyebrow">{{ trans('admin/kits/general.template_label') }}</p><p>{{ trans('admin/kits/general.template_help') }}</p></div>
-@include ('partials.forms.edit.name', ['translated_name' => trans('general.name')])
+    <div class="kit-definition-help">
+        <p class="kit-eyebrow">{{ trans('admin/kits/general.template_label') }}</p>
+        <p>{{ trans('admin/kits/general.template_help') }}</p>
+    </div>
+    @include('partials.forms.edit.name', ['translated_name' => trans('general.name')])
 @stop
 
 @section('content')
-@parent
-@if ($item->exists)
-<div class="row"><div class="col-md-8 col-md-offset-2"><div class="box box-default"><div class="box-body"><x-kit-summary :kit="$item" /></div></div></div></div>
-@endif
+    @parent
+    @php
+        $kitSections = [
+            'models' => ['kit-model', 'asset_models', 'add_model', \App\Presenters\PredefinedKitPresenter::dataTableModels()],
+            'licenses' => ['kit-license', 'licenses', 'append_license', \App\Presenters\PredefinedKitPresenter::dataTableLicenses()],
+            'consumables' => ['kit-consumable', 'consumables', 'append_consumable', \App\Presenters\PredefinedKitPresenter::dataTableConsumables()],
+            'accessories' => ['kit-accessory', 'accessories', 'append_accessory', \App\Presenters\PredefinedKitPresenter::dataTableAccessories()],
+        ];
+    @endphp
 
-{{-- Assets by model --}}
-<div class="row">
-    <div class="col-md-8 col-md-offset-2">
-        <div class="box box-default">
-            <div class="box-header with-border">
-                <div class="row">
-                    <div class="col-md-8">
-                        <h3 class="box-title" style="padding-top: 8px; padding-left: 15px;">
-                            {{ trans('general.asset_models') }}
-                        </h3>
-                    </div>
-                    <div class="col-md-4 text-right">
-                        <a href="{{ route('modal.show', ['type' => 'kit-model', 'itemId' => $item->id]) }}" data-refresh="kitModelsTable" data-toggle="modal" data-target="#createModal" class="btn btn-theme btn-sm pull-right"><i class="fas fa-plus icon-white"></i> {{ trans('admin/kits/general.add_model')}}</a>
-                    </div>
+    <x-container class="col-lg-10 col-lg-offset-1 col-md-12">
+        <div class="kit-definition-layout">
+            <div class="kit-definition-list">
+                @foreach ($kitSections as $type => [$modal, $label, $action, $columns])
+                    @php($tableId = 'kit'.ucfirst($type).'Table')
+                    <section class="box box-default record-list" aria-labelledby="{{ $tableId }}-title">
+                        <div class="box-header with-border kit-category-header">
+                            <h2 class="box-title" id="{{ $tableId }}-title">{{ trans('general.'.$label) }}</h2>
+                            <a href="{{ route('modal.show', ['type' => $modal, 'itemId' => $item->id]) }}"
+                                data-refresh="{{ $tableId }}" data-toggle="modal" data-target="#createModal"
+                                class="btn btn-primary">
+                                <i class="fas fa-plus" aria-hidden="true"></i>
+                                {{ trans('admin/kits/general.'.$action) }}
+                            </a>
+                        </div>
+                        <div class="box-body">
+                            @if ($type === 'models')
+                                <p class="kit-model-help">{{ trans('admin/kits/general.model_help') }}</p>
+                            @endif
+                            <table
+                                id="{{ $tableId }}"
+                                aria-labelledby="{{ $tableId }}-title"
+                                class="table table-striped snipe-table"
+                                data-cookie-id-table="{{ $tableId }}"
+                                data-columns="{{ $columns }}"
+                                data-side-pagination="client"
+                                data-sort-order="asc"
+                                data-sort-name="name"
+                                data-url="{{ route('api.kits.'.$type.'.index', $item->id) }}"
+                                data-export-options='{
+                                    "fileName": "export-kit-{{ $type }}-{{ date('Y-m-d') }}",
+                                    "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]
+                                }'>
+                            </table>
+                        </div>
+                    </section>
+                @endforeach
+            </div>
+
+            <div class="box box-default kit-definition-summary">
+                <div class="box-body" id="kit-stock-snapshot"
+                    data-stock-url="{{ route('kits.edit', ['kit' => $item, 'snapshot' => 'stock']) }}"
+                    aria-live="polite">
+                    @fragment('kit-stock-snapshot')
+                        <x-kit-summary :kit="$item" />
+                    @endfragment
                 </div>
             </div>
-            <div class="box-body">
-                <p class="kit-model-help">{{ trans('admin/kits/general.model_help') }}</p>
-                <table
-                data-cookie-id-table="kitModelsTable"
-                data-columns="{{ \App\Presenters\PredefinedKitPresenter::dataTableModels() }}"
-                data-side-pagination="server"
-                data-sort-order="asc"
-                data-sort-name="name"
-                id="kitModelsTable"
-                class="table table-striped snipe-table"
-                data-url="{{ route('api.kits.models.index', $item->id) }}"
-                data-export-options='{
-                "fileName": "export-kit-models-{{ date('Y-m-d') }}",
-                "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]
-                }'>
-                </table>
-
-            </div> <!--.box-body-->
-        </div> <!-- /.box.box-default-->
-    </div> <!-- .col-md-12-->
-</div>
-
-{{--<div class="row">--}}
-{{--    <div class="col-md-8 col-md-offset-2">--}}
-{{--            <div class="box box-default">--}}
-{{--                <div class="box-header with-border">--}}
-{{--                    <div class="row">--}}
-{{--                        <div class="col-md-8">--}}
-{{--                            <h3 class="box-title" style="padding-top: 8px; padding-left: 15px;">--}}
-{{--                            {{ trans('general.licenses') }}--}}
-{{--                            </h3>--}}
-{{--                        </div>--}}
-
-{{--                        <div class="col-md-4 text-right">--}}
-{{--                            <a href="{{ route('modal.show', [ 'type' => 'kit-license', 'itemId' => $item->id]) }}" data-refresh="kitLicensesTable" data-toggle="modal" data-target="#createModal" class="btn btn-theme btn-sm pull-right"><i class="fas fa-plus icon-white"></i> {{ trans('general.append') }} </a>--}}
-
-{{--                        </div>--}}
-{{--                    </div>--}}
-
-{{--                </div>--}}
-{{--                <div class="box-body">--}}
-{{--                    --}}
-{{--                    <table--}}
-{{--                    data-cookie-id-table="kitLicensesTable"--}}
-{{--                    data-columns="{{ \App\Presenters\PredefinedKitPresenter::dataTableLicenses() }}"--}}
-{{--                    data-side-pagination="server"--}}
-{{--                    data-sort-order="asc"--}}
-{{--                    data-sort-name="name"--}}
-{{--                    id="kitLicensesTable"--}}
-{{--                    class="table table-striped snipe-table"--}}
-{{--                    data-url="{{ route('api.kits.licenses.index', $item->id) }}"--}}
-{{--                    data-export-options='{--}}
-{{--                    "fileName": "export-kit-models-{{ date('Y-m-d') }}",--}}
-{{--                    "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]--}}
-{{--                    }'>--}}
-{{--                    </table>--}}
-{{--                </div> <!--.box-body-->--}}
-{{--            </div> <!-- /.box.box-default-->--}}
-{{--        </div> <!-- .col-md-12-->--}}
-{{--    </div>--}}
-
-{{--<div class="row">--}}
-{{--    <div class="col-md-8 col-md-offset-2">--}}
-{{--            <div class="box box-default">--}}
-{{--                <div class="box-header with-border">--}}
-{{--                    <div class="row">--}}
-{{--                        <div class="col-md-8">--}}
-{{--                            <h3 class="box-title" style="padding-top: 8px; padding-left: 15px;">--}}
-{{--                                {{ trans('general.consumables') }}--}}
-{{--                            </h3>--}}
-{{--                        </div>--}}
-
-{{--                        <div class="col-md-4 text-right">--}}
-{{--                            <a href="{{ route('modal.show', ['type' => 'kit-consumable', 'itemId' => $item->id]) }}" data-refresh="kitConsumablesTable" data-toggle="modal" data-target="#createModal" class="btn btn-theme btn-sm pull-right"><i class="fas fa-plus icon-white"></i> {{ trans('general.append') }}</a>--}}
-{{--                        </div>--}}
-{{--                    </div>--}}
-{{--                </div>--}}
-{{--                <div class="box-body">--}}
-{{--                    --}}
-{{--                    <table--}}
-{{--                    data-cookie-id-table="kitConsumablesTable"--}}
-{{--                    data-columns="{{ \App\Presenters\PredefinedKitPresenter::dataTableConsumables() }}"--}}
-{{--                    data-side-pagination="server"--}}
-{{--                    data-sort-order="asc"--}}
-{{--                    data-sort-name="name"--}}
-{{--                    id="kitConsumablesTable"--}}
-{{--                    class="table table-striped snipe-table"--}}
-{{--                    data-url="{{ route('api.kits.consumables.index', $item->id) }}"--}}
-{{--                    data-export-options='{--}}
-{{--                    "fileName": "export-kit-models-{{ date('Y-m-d') }}",--}}
-{{--                    "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]--}}
-{{--                    }'>--}}
-{{--                    </table>--}}
-{{--                </div> <!--.box-body-->--}}
-{{--            </div> <!-- /.box.box-default-->--}}
-{{--        </div> <!-- .col-md-12-->--}}
-{{--    </div>--}}
-{{--<div class="row">--}}
-{{--        <div class="col-md-8 col-md-offset-2">--}}
-{{--            <div class="box box-default">--}}
-{{--                <div class="box-header with-border">--}}
-{{--                    <div class="row">--}}
-{{--                        <div class="col-md-8">--}}
-{{--                            <h3 class="box-title" style="padding-top: 8px; padding-left: 15px;">--}}
-{{--                                {{ trans('general.accessories') }}--}}
-{{--                            </h3>--}}
-{{--                        </div>--}}
-
-{{--                        <div class="col-md-4 text-right">--}}
-{{--                            <a href="{{ route('modal.show', ['type' => 'kit-accessory', 'itemId' => $item->id]) }}" data-refresh="kitAccessoriesTable" data-toggle="modal" data-target="#createModal" class="btn btn-theme btn-sm pull-right"><i class="fas fa-plus icon-white"></i> {{ trans('general.append') }}</a>--}}
-{{--                        </div>--}}
-{{--                    </div>--}}
-
-{{--                </div>--}}
-{{--                <div class="box-body">--}}
-{{--                    --}}
-{{--                    <table--}}
-{{--                    data-cookie-id-table="kitAccessoriesTable"--}}
-{{--                    data-columns="{{ \App\Presenters\PredefinedKitPresenter::dataTableAccessories() }}"--}}
-{{--                    data-side-pagination="server"--}}
-{{--                    data-sort-order="asc"--}}
-{{--                    data-sort-name="name"--}}
-{{--                    id="kitAccessoriesTable"--}}
-{{--                    class="table table-striped snipe-table"--}}
-{{--                    data-url="{{ route('api.kits.accessories.index', $item->id) }}"--}}
-{{--                    data-export-options='{--}}
-{{--                    "fileName": "export-kit-models-{{ date('Y-m-d') }}",--}}
-{{--                    "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]--}}
-{{--                    }'>--}}
-{{--                    </table>--}}
-{{--                </div> <!--.box-body-->--}}
-{{--            </div> <!-- /.box.box-default-->--}}
-{{--        </div> <!-- .col-md-12-->--}}
-{{--    </div>--}}
+        </div>
+    </x-container>
 @stop
 
 @section('moar_scripts')
-@include ('partials.bootstrap-table')
+    @include('partials.bootstrap-table')
+    <script nonce="{{ csrf_token() }}">
+        const kitStockSnapshot = document.getElementById('kit-stock-snapshot');
+        let pendingStockSnapshot;
+
+        $('.kit-definition-list .snipe-table').on('refresh.bs.table', () => {
+            pendingStockSnapshot?.abort();
+            pendingStockSnapshot = $.get(kitStockSnapshot.dataset.stockUrl).done((snapshot, status, response) => {
+                if (response.getResponseHeader('X-Kit-Snapshot') === 'stock') {
+                    kitStockSnapshot.innerHTML = snapshot;
+                }
+            });
+        });
+    </script>
 @stop

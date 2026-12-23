@@ -8,6 +8,8 @@
             <th scope="col">{{ trans('projects.analytics_stage_stock') }}</th>
             <th scope="col">{{ trans('projects.analytics_stage_receipt') }}</th>
             @if ($counts['accessories'] !== null)<th scope="col">{{ trans('projects.accessories') }}</th>@endif
+            @can('view', \App\Models\Consumable::class)<th scope="col">{{ trans('general.consumables') }}</th>@endcan
+            @can('view', \App\Models\Component::class)<th scope="col">{{ trans('general.components') }}</th>@endcan
             <th scope="col">{{ trans('projects.purchase_value') }}</th>
             <th scope="col">{{ trans('projects.assigned_share') }}</th>
             <th scope="col">{{ trans('projects.needs_attention') }}</th>
@@ -18,7 +20,9 @@
             @php
                 $office = $items->first()?->location ?? $allocationLocations->get($officeId);
                 $officeAssets = $assetDetails->only($items->pluck('id')->all());
-                $values = $officeAssets->whereNotNull('value')->groupBy('currency')->map->sum('value');
+                $accessoryAmounts = $officeAccessoryValues->get($officeId, collect());
+                $values = $officeAssets->whereNotNull('value')->groupBy('currency')->map->sum('value')
+                    ->union($accessoryAmounts->map(fn () => 0))->map(fn ($cents, $currency) => $cents + $accessoryAmounts->get($currency, 0));
                 $assigned = $officeAssets->where('stage', 'issued')->count();
                 $reserved = $officeAssets->where('stage', 'stock')->count();
                 $awaitingReceipt = $items->filter(fn ($asset) => strcasecmp($asset->status?->name ?? '', 'Awaiting Receipt') === 0)->count();
@@ -31,7 +35,9 @@
                 <td>{{ number_format($assigned) }}</td>
                 <td>{{ number_format($reserved) }}</td>
                 <td>{{ number_format($awaitingReceipt) }}</td>
-                @if ($counts['accessories'] !== null)<td>{{ number_format($accessories->filter(fn ($accessory) => ($allocationLocations->get($accessory->pivot->from_location_id)?->id ?? 0) === $officeId)->sum('pivot.qty')) }}</td>@endif
+                @if ($counts['accessories'] !== null)<td>{{ number_format($officeAccessories->get($officeId, collect())->sum('pivot.qty')) }}</td>@endif
+                @can('view', \App\Models\Consumable::class)<td>{{ trans('projects.not_recorded') }}</td>@endcan
+                @can('view', \App\Models\Component::class)<td>{{ trans('projects.not_recorded') }}</td>@endcan
                 <td>@forelse ($values as $currency => $cents)<div>{{ Helper::currencyDisplayLabel($currency) }} {{ number_format($cents / 100, 2) }}</div>@empty{{ trans('projects.not_recorded') }}@endforelse</td>
                 <td>
                     <div class="project-utilisation"><progress max="100" value="{{ $rate }}" aria-label="{{ trans('projects.assigned_rate') }}"></progress><span>{{ $rate }}%</span></div>
@@ -40,7 +46,7 @@
                 <td>@if ($items->isNotEmpty())<a href="{{ route('projects.show', [$project, 'tab' => 'assets', 'office' => $officeId]) }}">{{ trans('projects.view_location') }}</a>@endif</td>
             </tr>
         @empty
-            <tr><td colspan="{{ $counts['accessories'] === null ? 9 : 10 }}" class="project-empty">{{ trans('projects.no_office_inventory') }}</td></tr>
+            <tr><td colspan="{{ 9 + (int) ($counts['accessories'] !== null) + (int) Gate::allows('view', \App\Models\Consumable::class) + (int) Gate::allows('view', \App\Models\Component::class) }}" class="project-empty">{{ trans('projects.no_office_inventory') }}</td></tr>
         @endforelse
         </tbody>
         @if ($locations->isNotEmpty())
@@ -49,7 +55,9 @@
                 <td>{{ number_format($counts['assets']) }}</td>
                 <td colspan="3"></td>
                 @if ($counts['accessories'] !== null)<td>{{ number_format($counts['accessories']) }}</td>@endif
-                <td>@foreach ($assetDetails->whereNotNull('value')->groupBy('currency')->map->sum('value') as $currency => $cents)<div>{{ Helper::currencyDisplayLabel($currency) }} {{ number_format($cents / 100, 2) }}</div>@endforeach</td>
+                @can('view', \App\Models\Consumable::class)<td>{{ trans('projects.not_recorded') }}</td>@endcan
+                @can('view', \App\Models\Component::class)<td>{{ trans('projects.not_recorded') }}</td>@endcan
+                <td>@forelse ($totalValues as $currency => $cents)<div>{{ Helper::currencyDisplayLabel($currency) }} {{ number_format($cents / 100, 2) }}</div>@empty{{ trans('projects.not_recorded') }}@endforelse</td>
                 <td colspan="3"></td>
             </tr></tfoot>
         @endif

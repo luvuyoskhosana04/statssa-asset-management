@@ -149,6 +149,7 @@ class UsersController extends Controller
         $user->start_date = $request->input('start_date', null);
         $user->end_date = $request->input('end_date', null);
         $user->autoassign_licenses = $request->input('autoassign_licenses', 0);
+        $this->fillHrInformation($user, $request);
 
         $user->permissions = json_encode(PreserveUnauthorizedPrivilegedPermissionsAction::run(
             requestedPermissions: NormalizePermissionsPayloadAction::run($request->input('permission')),
@@ -185,7 +186,26 @@ class UsersController extends Controller
                 ->with('success', trans('admin/users/message.success.create'));
         }
 
-        return redirect()->back()->withInput()->withErrors($user->getErrors());
+        return redirect()->back()->withInput($request->except('id_number', 'password', 'password_confirmation'))->withErrors($user->getErrors());
+    }
+
+    private function fillHrInformation(User $user, SaveUserRequest $request): void
+    {
+        $fields = $request->validated('hr_information', []);
+        if ($fields !== []) {
+            $current = $user->hr_information ?? [];
+            $updated = array_replace($current, $fields);
+            if ($updated !== $current) {
+                $user->hr_information = $updated;
+            }
+        }
+
+        $idNumber = $request->validated('id_number');
+        if ($request->validated('remove_id_number')) {
+            $user->id_number = null;
+        } elseif ($idNumber !== null) {
+            $user->id_number = $idNumber;
+        }
     }
 
     private function filterDisplayable($permissions)
@@ -303,6 +323,7 @@ class UsersController extends Controller
         $user->start_date = $request->input('start_date', null);
         $user->end_date = $request->input('end_date', null);
         $user->autoassign_licenses = $request->input('autoassign_licenses', 0);
+        $this->fillHrInformation($user, $request);
 
         // Permission-gated fields: `activated` lives inside this gate too.
         // An earlier version of this method assigned `activated` right
@@ -362,7 +383,7 @@ class UsersController extends Controller
                 ->with('success', trans('admin/users/message.success.update'));
         }
 
-        return redirect()->back()->withInput()->withErrors($user->getErrors());
+        return redirect()->back()->withInput($request->except('id_number', 'password', 'password_confirmation'))->withErrors($user->getErrors());
     }
 
     /**

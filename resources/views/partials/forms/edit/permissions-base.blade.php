@@ -3,9 +3,12 @@
     $permissionUser = ($use_inherit && isset($user) && $user->exists) ? $user : null;
 @endphp
 <div class="permission-editor" data-permission-editor>
+    @foreach ($use_inherit ? ['allow', 'inherit', 'deny'] : ['allow', 'deny'] as $state)
+        <span class="sr-only" id="permission-{{ $state }}-description">{{ trans('presentation.permission_'.($use_inherit ? '' : 'group_').$state.'_description') }}</span>
+    @endforeach
     <div class="permission-tools">
         <label class="permission-search">{{ trans('presentation.search_permissions') }}
-            <input type="search" class="form-control" data-permission-search placeholder="{{ trans('presentation.search_permissions') }}">
+            <input type="search" class="form-control" data-permission-search data-no-field-ui data-search-disclosure="off">
         </label>
         <label class="permission-changed"><input type="checkbox" data-permission-changed> {{ trans('presentation.changed_only') }}</label>
         <button type="button" class="btn btn-default btn-sm" data-permission-expand>{{ trans('presentation.expand_all') }}</button>
@@ -29,11 +32,11 @@
             @continue
         @endif
         <details class="permission-section {{ $area !== 'superuser' ? 'nonsuperuser' : '' }} {{ !in_array($area, ['superuser', 'admin']) ? 'nonadmin' : '' }}" data-permission-section @if ($loop->first) open @endif>
-            <summary><span>{{ $sectionTitle }}</span><span class="permission-section-count" data-permission-count>{{ count($sectionRows) ?: 1 }}</span></summary>
+            <summary><span @if ($use_inherit) id="permission-section-{{ $area }}" @endif>{{ $sectionTitle }}</span><span class="permission-section-count" data-permission-count>{{ count($sectionRows) ?: 1 }}</span></summary>
             @if (Lang::has('permissions.'.$area.'.note'))
                 <p class="permission-section-note">{{ trans('permissions.'.$area.'.note') }}</p>
             @endif
-            <div class="permission-matrix-wrap">
+            <div class="permission-matrix-wrap" @if ($use_inherit) role="region" aria-labelledby="permission-section-{{ $area }}" tabindex="0" @endif>
                 <table class="permission-matrix">
                     <thead><tr>
                         <th scope="col">{{ trans('presentation.capability') }}</th>
@@ -71,12 +74,14 @@
                             </th>
                             @foreach ([1 => 'allow', 0 => 'inherit', -1 => 'deny'] as $value => $state)
                                 @if ($value === 0 && !$use_inherit) @continue @endif
-                                <td><label class="permission-choice">
+                                <td><label class="permission-choice" data-tooltip="true"
+                                        title="{{ trans('presentation.permission_'.($use_inherit ? '' : 'group_').$state.'_description') }}">
                                     <input type="radio" name="permission[{{ $key }}]" value="{{ $value }}"
                                            id="{{ $permissionRow['header'] ? $area : str_slug($key) }}_{{ $state }}"
                                            class="{{ $state }} {{ $permissionRow['header'] ? $area : 'radiochecker-'.$area }}"
                                            @if ($permissionRow['header']) data-checker-group="{{ $area }}" @endif
                                            aria-label="{{ $permissionRow['title'] }}: {{ trans('presentation.'.$state) }}"
+                                           aria-describedby="permission-{{ $state }}-description"
                                            @checked($current !== null && (string) $current === (string) $value)>
                                     <span>{{ trans('presentation.'.$state) }}</span>
                                 </label></td>

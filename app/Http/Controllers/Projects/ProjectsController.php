@@ -10,6 +10,8 @@ use App\Http\Requests\ProjectAssetRequest;
 use App\Http\Requests\SaveProjectRequest;
 use App\Models\Accessory;
 use App\Models\Asset;
+use App\Models\Consumable;
+use App\Models\License;
 use App\Models\Location;
 use App\Models\Project;
 use App\Models\Setting;
@@ -125,6 +127,7 @@ class ProjectsController extends Controller
                 'status' => $project->present()->status(), 'status_key' => $project->status,
                 'office' => $project->location?->name ?? trans('general.unassigned'),
                 'assets_count' => $project->assets->count(), 'view_url' => route('projects.show', $office ? [$project, 'office' => $office] : $project),
+                'available_assets_count' => $assets->where('available', true)->count(),
                 'assets_by_status' => $project->assets->groupBy(fn ($asset) => $asset->status?->name ?? trans('projects.not_recorded'))
                     ->sortKeys()->map(function ($group, $label) use ($project) {
                         $status = $group->first()->status;
@@ -137,7 +140,7 @@ class ProjectsController extends Controller
                             'tone' => $reserved ? 'reserved' : OperationalAssetStatuses::exceptionCategory($status?->name) ?? $status?->getStatuslabelType(),
                         ];
                     })->values()->all(),
-                'purchase_values' => collect($metrics['amounts'])->only($assets->whereNotNull('value')->pluck('currency')->all())
+                'purchase_values' => collect($metrics['amounts'])->only($assets->whereNotNull('value')->pluck('currency')->merge(array_keys($metrics['accessory_amounts']))->all())
                     ->sortKeys()->map(fn ($cents, $currency) => Helper::currencyDisplayLabel($currency).' '.number_format($cents / 100, 2))->values()->all(),
                 'offices_count' => $offices->filter()->unique()->count(),
                 'attention_count' => $assets->filter(fn ($asset) => $asset['overdue'] || $asset['stage'] === 'awaiting')->count(),
@@ -148,6 +151,7 @@ class ProjectsController extends Controller
 
             if ($canViewAccessories) {
                 $row['accessories_count'] = $project->accessories->sum('pivot.qty');
+                $row['accessories_url'] = route('projects.show', [$project, 'tab' => 'accessories']);
             }
 
             return $row;
@@ -183,16 +187,29 @@ class ProjectsController extends Controller
         abort(403, trans('projects.directory_readonly'));
     }
 
-    public function show(Request $request, Project $project): View
+    public function show(Request $request, Project $project): View|StreamedResponse
     {
         $this->authorize('view', $project);
-        $tab = in_array($request->input('tab'), ['assets', 'accessories', 'people', 'locations', 'history'], true) ? $request->input('tab') : 'assets';
+        $tabs = ['locations', 'people', 'assets', 'dispatches', 'accessories', 'consumables', 'licence_seats', 'kits', 'history'];
+        $tab = in_array($request->input('tab'), $tabs, true) ? $request->input('tab') : 'assets';
         if ($tab === 'people') {
             $this->authorize('view', User::class);
         }
         if ($tab === 'accessories') {
             $this->authorize('view', Accessory::class);
         }
+        $canViewDispatches = Gate::allows('checkout', Asset::class) || Gate::allows('checkout', Accessory::class);
+        $canViewStock = [
+            'consumables' => Gate::allows('view', Consumable::class),
+            'licence_seats' => Gate::allows('view', License::class),
+            'kits' => Gate::allows('view', Asset::class),
+        ];
+        abort_if(($tab === 'dispatches' && ! $canViewDispatches) || (isset($canViewStock[$tab]) && ! $canViewStock[$tab]), 403);
+        $dispatchQuery = $canViewDispatches ? DB::table('bulk_checkout_batches')
+            ->where('project_id', $project->id)->where('mode', 'location')
+            ->when(! $request->user()->isSuperUser(), fn ($query) => $query->where('created_by', $request->user()->id)) : null;
+        $dispatches = $tab === 'dispatches' ? $dispatchQuery->latest()->paginate(20)->appends(['tab' => 'dispatches']) : null;
+        $sendingLocations = $dispatches ? Location::whereIn('id', $dispatches->pluck('source_location_id')->filter())->pluck('name', 'id') : collect();
         $filters = array_filter($request->validate([
             'stage' => 'nullable|in:stock,awaiting,issued,other,attention',
             'search' => 'nullable|string|max:255',
@@ -200,7 +217,7 @@ class ProjectsController extends Controller
             'employee' => 'nullable|integer|min:1',
         ]), fn ($value) => $value !== null && $value !== '');
         $project->load(['company', 'location', 'assets' => fn ($query) => $query
-            ->with(['model', 'status', 'location', 'assignedTo'])->orderBy('asset_tag')]);
+            ->with(['model.category', 'status', 'location', 'assignedTo'])->orderBy('asset_tag')]);
         $inventory = BuildProjectAnalyticsAction::run(projects: $project->newCollection([$project]))['inventory'][$project->id];
         $assetDetails = collect($inventory['assets']);
         $canViewEmployees = Gate::allows('view', User::class);
@@ -211,12 +228,15 @@ class ProjectsController extends Controller
             $employee = $project->members()->withTrashed()->with('location')->where('users.id', $filters['employee'])->first();
             abort_if($employee === null, 404);
         }
-        $accessories = $canViewAccessories ? $project->accessories()->with([
-            'category', 'location',
-            'orderItems' => fn ($query) => $query->where('qty', '>', 0)->whereNotNull('price')
-                ->whereHas('order')->with('order')->latest('id')->limit(1),
-        ])->orderBy('name')->get() : collect();
+        $accessories = $canViewAccessories ? $project->accessories->loadMissing('category')->sortBy('name') : collect();
+        $accessoryValues = $inventory['accessory_amounts'];
+        $totalValues = collect($inventory['amounts'])->only($assetDetails->whereNotNull('value')->pluck('currency')->merge(array_keys($accessoryValues))->all())->sortKeys();
         $allocationLocations = Location::whereIn('id', $accessories->pluck('pivot.from_location_id')->filter()->unique())->get()->keyBy('id');
+        $officeAccessories = $accessories->groupBy(fn ($accessory) => $allocationLocations->get($accessory->pivot->from_location_id)?->id ?? 0);
+        $defaultCurrency = Setting::getSettings()->default_currency ?: trans('presentation.chart_currency_unspecified');
+        $officeAccessoryValues = $officeAccessories->map(fn ($items) => $items->filter(fn ($item) => $item->orderItems->isNotEmpty())
+            ->groupBy(fn ($item) => $item->orderItems->first()->order?->currency ?: ($item->location?->currency ?: $defaultCurrency))
+            ->map(fn ($group) => $group->sum(fn ($item) => (int) round($item->orderItems->first()->price * $item->pivot->qty * 100))));
         $officeIds = $project->assets->pluck('location.id')->concat($allocationLocations->keys())->filter()->unique();
         $locations = $tab === 'locations' ? $project->assets->groupBy(fn ($asset) => $asset->location?->id ?? 0)
             ->union($allocationLocations->map(fn () => collect())) : collect();
@@ -237,17 +257,43 @@ class ProjectsController extends Controller
             });
         }
 
-        return view('projects.show', compact('project', 'tab', 'assets', 'members', 'employee', 'accessories', 'assetDetails', 'locations', 'allocationLocations', 'filters') + [
+        if ($tab === 'assets' && isset($filters['office']) && $request->boolean('export')) {
+            return response()->streamDownload(function () use ($assets, $assetDetails): void {
+                $file = fopen('php://output', 'w');
+                fputcsv($file, [
+                    trans('general.asset_tag'), trans('general.serial_number'), trans('general.asset_model'),
+                    trans('general.status'), trans('projects.office'), trans('projects.purchase_value'),
+                    trans('presentation.chart_currency'), trans('projects.return_by'),
+                ], escape: '');
+                foreach ($assets as $asset) {
+                    $detail = $assetDetails[$asset->id];
+                    $values = [$asset->asset_tag, $asset->serial, $asset->model?->name, $asset->status?->name, $asset->location?->name];
+                    $safeValues = array_map(fn ($value) => preg_match('/^\s*[=+@-]|^[\r\n\t]/u', (string) $value) ? "'".$value : $value, $values);
+                    fputcsv($file, [
+                        ...$safeValues,
+                        $detail['value'] === null ? null : number_format($detail['value'] / 100, 2, '.', ''),
+                        $detail['value'] === null ? null : $detail['currency'],
+                        ($asset->assigned_to || $asset->expected_checkin) ? $detail['due']?->toDateString() : null,
+                    ], escape: '');
+                }
+                fclose($file);
+            }, 'project-office-assets.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        return view('projects.show', compact('project', 'tab', 'tabs', 'assets', 'members', 'employee', 'accessories', 'assetDetails', 'locations', 'allocationLocations', 'filters', 'dispatches', 'sendingLocations', 'canViewStock', 'accessoryValues', 'totalValues') + [
             'employeeDeclines' => $employee ? DB::table('project_issues as issue')
                 ->join('project_issue_sessions as session', 'session.id', '=', 'issue.session_id')
                 ->join('checkout_acceptances as acceptance', 'acceptance.id', '=', 'issue.acceptance_id')
                 ->where('session.project_id', $project->id)->where('issue.user_id', $employee->id)->whereNotNull('acceptance.declined_at')->count() : null,
-            'defaultCurrency' => Setting::getSettings()->default_currency ?: trans('presentation.chart_currency_unspecified'),
+            'defaultCurrency' => $defaultCurrency,
+            'officeAccessories' => $officeAccessories,
+            'officeAccessoryValues' => $officeAccessoryValues,
             'counts' => [
                 'locations' => $officeIds->count(),
                 'people' => $canViewEmployees ? ($members?->total() ?? $project->members()->withTrashed()->count()) : null,
                 'assets' => $project->assets->count(),
                 'accessories' => $canViewAccessories ? $accessories->sum('pivot.qty') : null,
+                'dispatches' => $dispatches?->total() ?? $dispatchQuery?->count(),
             ],
             'events' => $tab === 'history' ? DB::table('project_events')->where('project_id', $project->id)->orderByDesc('id')->paginate(30) : null,
         ]);

@@ -70,12 +70,7 @@ class PredefinedKitsController extends Controller
         if (! $kit->save()) {
             return redirect()->back()->withInput()->withErrors($kit->getErrors());
         }
-        $success = $kit->save();
-        if (! $success) {
-            return redirect()->back()->withInput()->withErrors($kit->getErrors());
-        }
-
-        return redirect()->route('kits.index')->with('success', trans('admin/kits/general.kit_created'));
+        return redirect()->route('kits.index')->with('success', trans('admin/kits/general.kit_created_named', ['name' => $kit->name]));
     }
 
     /**
@@ -92,11 +87,13 @@ class PredefinedKitsController extends Controller
     {
         $this->authorize('update', PredefinedKit::class);
 
-        return view('kits/edit')
-            ->with('item', $kit)
-            ->with('models', $kit->models)
-            ->with('licenses', $kit->licenses);
+        $view = view('kits/edit', ['item' => $kit]);
 
+        if (request()->query('snapshot') === 'stock') {
+            return response($view->fragment('kit-stock-snapshot'))->header('X-Kit-Snapshot', 'stock');
+        }
+
+        return $view;
     }
 
     /**
@@ -273,6 +270,7 @@ class PredefinedKitsController extends Controller
         if (! ($license = $kit->licenses()->find($license_id))) {
             return redirect()->route('kits.index')->with('error', trans('admin/kits/general.license_none'));
         }
+        $this->authorize('view', $license);
 
         return view('kits/license-edit', [
             'kit' => $kit,

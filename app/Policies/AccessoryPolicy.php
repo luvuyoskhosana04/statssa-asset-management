@@ -11,6 +11,11 @@ class AccessoryPolicy extends CheckoutablePermissionsPolicy
         return 'accessories';
     }
 
+    public function createFromForm(User $user): bool
+    {
+        return $this->create($user);
+    }
+
     public function files(User $user, $item = null)
     {
         return $user->hasAccess($this->columnName().'.files');

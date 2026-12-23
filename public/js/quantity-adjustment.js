@@ -13,9 +13,10 @@
     if (!modal) return;
     var amount = modal.querySelector('#adjustQuantityAmount'), form = modal.querySelector('form');
     var buttons = Array.from(modal.querySelectorAll('[data-adjust-mode]'));
-    var after = modal.querySelector('#adjustQuantityAfter'), delta = modal.querySelector('#adjustQuantityDelta');
+    var after = modal.querySelector('#adjustQuantityAfter'), afterHint = modal.querySelector('#adjustQuantityAfterHint');
     var feedback = modal.querySelector('#adjustQuantityFeedback'), details = modal.querySelector('#adjustQuantityDetails');
     var copy = JSON.parse(modal.querySelector('[data-adjust-copy]').dataset.adjustCopy);
+    var detailsHeading = modal.querySelector('#adjustQuantityDetailsHeading');
     modal.querySelector('.close').setAttribute('aria-label', copy.close);
     var numbers = new Intl.NumberFormat(document.documentElement.lang || 'en', {maximumFractionDigits: 0});
     var mode = 'add';
@@ -23,16 +24,18 @@
         mode = next; modal.dataset.adjustMode = mode;
         buttons.forEach(function (button) { button.setAttribute('aria-pressed', String(button.dataset.adjustMode === mode)); });
         amount.readOnly = mode === 'audit';
+        detailsHeading.textContent = mode === 'add' ? copy.purchase_details : copy.adjustment_details;
     }
     function update() {
         var current = modal.querySelector('.adjust-quantity-available').textContent.trim();
         var result = preview(current === '' ? null : Number(current), amount.value);
-        after.textContent = result.after === null || result.error ? '...' : numbers.format(result.after);
-        delta.textContent = result.delta === null ? '...' : (result.delta > 0 ? '+' : '') + numbers.format(result.delta);
+        var showResult = result.after !== null && !result.error;
+        after.textContent = showResult ? numbers.format(result.after) : '';
+        after.hidden = !showResult;
+        afterHint.hidden = showResult || Boolean(result.error && result.error !== 'empty');
         feedback.textContent = result.error && result.error !== 'empty' ? copy[result.error] : mode === 'audit' ? copy.audit : '';
         feedback.hidden = !feedback.textContent;
         feedback.classList.toggle('has-adjust-error', Boolean(result.error && result.error !== 'empty'));
-        after.classList.toggle('has-adjust-error', Boolean(result.error && result.error !== 'empty'));
         form.querySelector('[type=submit]').disabled = Boolean(result.error);
         amount.setCustomValidity(result.error && result.error !== 'empty' ? copy[result.error] : '');
     }

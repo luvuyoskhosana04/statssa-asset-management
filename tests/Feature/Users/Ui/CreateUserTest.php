@@ -21,8 +21,61 @@ class CreateUserTest extends TestCase
     {
         $this->actingAs(User::factory()->createUsers()->create())
             ->get(route('users.create'))
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('HR employment information')
+            ->assertSee('Job Title Description');
 
+    }
+
+    public function test_hr_information_is_saved_and_an_existing_id_number_is_not_exposed_in_the_form()
+    {
+        $admin = User::factory()->superuser()->create();
+        $idNumber = '0000000000001';
+        $form = [
+            'first_name' => 'QA Test',
+            'username' => 'qa-hr-record',
+            'hr_information' => [
+                'employment_type' => 'contractor',
+                'contract_start_date' => '2026-12-01',
+            ],
+            'id_number' => $idNumber,
+        ];
+
+        $this->actingAs($admin)
+            ->post(route('users.store'), $form)
+            ->assertSessionHasNoErrors();
+
+        $user = User::where('username', 'qa-hr-record')->firstOrFail();
+        $this->assertSame($form['hr_information'], $user->hr_information);
+        $this->assertSame($idNumber, $user->id_number);
+        $this->assertNotSame($idNumber, $user->getRawOriginal('id_number'));
+        $this->assertArrayNotHasKey('id_number', $user->toArray());
+
+        $this->get(route('users.edit', $user))
+            ->assertOk()
+            ->assertSee('An ID number is on file.')
+            ->assertDontSee($idNumber);
+
+        $form['id_number'] = '';
+        $form['hr_information'] = ['employment_type' => 'permanent'];
+        $this->put(route('users.update', $user), $form)->assertSessionHasNoErrors();
+        $user->refresh();
+
+        $this->assertSame('permanent', $user->hr_information['employment_type']);
+        $this->assertSame('2026-12-01', $user->hr_information['contract_start_date']);
+        $this->assertSame($idNumber, $user->id_number);
+    }
+
+    public function test_validation_errors_do_not_flash_the_id_number()
+    {
+        $this->actingAs(User::factory()->superuser()->create())
+            ->from(route('users.create'))
+            ->post(route('users.store'), [
+                'id_number' => 'invalid-input',
+                'hr_information' => ['employment_type' => 'other'],
+            ])
+            ->assertSessionHasErrors(['id_number', 'hr_information.employment_type'])
+            ->assertSessionMissing('_old_input.id_number');
     }
 
     public function test_can_create_user()

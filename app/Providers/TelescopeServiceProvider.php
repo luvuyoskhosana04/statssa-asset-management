@@ -35,6 +35,8 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
      */
     protected function hideSensitiveRequestDetails(): void
     {
+        Telescope::hideRequestParameters(['hr_information', 'id_number']);
+
         if ($this->app->environment('local')) {
             return;
         }

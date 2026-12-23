@@ -37,6 +37,8 @@
                     <div><dt>{{ trans('projects.assets') }}</dt><dd>{{ number_format($analytics['assets']) }}</dd></div>
                     <div><dt>{{ trans('projects.analytics_total_value') }}</dt><dd>{{ Helper::currencyDisplayLabel($analytics['currency']) }} {{ number_format($analytics['value'] / 100, 2) }}</dd></div>
                     @if($analytics['accessories'] !== null)<div><dt>{{ trans('projects.accessories') }}</dt><dd>{{ number_format($analytics['accessories']) }}</dd></div>@endif
+                    <div><dt>{{ trans('projects.stock_in_use') }}</dt><dd>{{ $analytics['assets'] ? round($analytics['stages']['issued'] / $analytics['assets'] * 100) : 0 }}%</dd></div>
+                    <div><dt>{{ trans('projects.analytics_risk') }}</dt><dd>{{ Helper::currencyDisplayLabel($analytics['currency']) }} {{ number_format($analytics['at_risk'] / 100, 2) }}</dd></div>
                 </dl>
             </section>
             <section class="project-portfolio-card">
@@ -53,6 +55,7 @@
             <div class="project-list-intro"><h2 class="project-section-title" id="project-list-title">{{ trans('projects.all') }}</h2>
                 <p class="text-muted">{{ trans_choice('projects.directory_count', $projectCount, ['count' => number_format($projectCount)]) }}</p>
                 <p class="help-block">{{ trans('projects.directory_value_basis') }}</p>
+                <p class="help-block">{{ trans('projects.directory_source_help') }} {{ trans('projects.directory_scope_help') }}</p>
                 <a href="{{ route('projects.index', ['sample' => 1]) }}">{{ trans('dashboard_reference.attention_show_sample') }}</a>
             </div>
             <form class="project-filters" method="get" action="{{ route('projects.index') }}">
@@ -71,7 +74,7 @@
         <table id="projectsListingTable" data-cookie-id-table="projectsListingTable" class="table table-striped table-hover snipe-table project-table" aria-labelledby="project-list-title"
                data-url="{{ route('projects.index', ['table' => 1] + $filters) }}" data-side-pagination="server"
                data-start-label="{{ trans('projects.start_date') }}" data-end-label="{{ trans('projects.end_date') }}"
-               data-empty-value="{{ trans('projects.not_recorded') }}" data-no-assets="{{ trans('projects.directory_no_assets') }}" data-status-label="{{ trans('projects.assets_by_status') }}"
+               data-empty-value="{{ trans('projects.not_recorded') }}" data-no-assets="{{ trans('projects.directory_no_assets') }}" data-available-label="{{ trans('projects.available_assets') }}"
                data-not-tracked="{{ trans('projects.allocation_not_tracked') }}" data-no-attention="{{ trans('projects.no_attention') }}"
                data-pagination="true" data-search="true" data-show-refresh="true" data-sort-name="name" data-sort-order="asc">
             <thead><tr>
@@ -80,11 +83,11 @@
                 <th data-field="end_date" data-align="left" data-sortable="true" data-formatter="projectDatesFormatter">{{ trans('projects.dates') }}</th>
                 <th data-field="status" data-sortable="true" data-formatter="projectStatusFormatter">{{ trans('general.status') }}</th>
                 <th data-field="assets_count" data-align="right" class="project-directory-number" data-sortable="true">{{ trans('projects.assets') }}</th>
-                @can('view', \App\Models\Accessory::class)<th data-field="accessories_count" data-align="right" class="project-directory-number" data-sortable="true">{{ trans('general.accessories') }}</th>@endcan
+                @can('view', \App\Models\Accessory::class)<th data-field="accessories_count" data-align="right" class="project-directory-number" data-sortable="true" data-formatter="projectAccessoriesFormatter">{{ trans('general.accessories') }}</th>@endcan
                 @can('view', \App\Models\Consumable::class)<th data-field="consumables_count" data-align="right" class="project-directory-number" data-formatter="projectUntrackedFormatter">{{ trans('general.consumables') }}</th>@endcan
                 @can('view', \App\Models\Component::class)<th data-field="components_count" data-align="right" class="project-directory-number" data-formatter="projectUntrackedFormatter">{{ trans('general.components') }}</th>@endcan
                 <th data-field="purchase_values" data-align="right" class="project-directory-number" data-formatter="projectValueFormatter">{{ trans('projects.total_value') }}</th>
-                <th data-field="assets_by_status" data-formatter="projectAssetStatusFormatter">{{ trans('projects.assets_by_status') }}</th>
+                <th data-field="available_assets_count" data-formatter="projectAvailabilityFormatter">{{ trans('projects.available_assets') }}</th>
                 <th data-field="offices_count" data-align="right" class="project-directory-number" data-sortable="true">{{ trans('projects.offices') }}</th>
                 <th data-field="attention_count" data-align="right" class="project-directory-attention" data-sortable="true" data-formatter="projectAttentionFormatter">{{ trans('projects.needs_attention') }}</th>
             </tr></thead>
@@ -94,7 +97,7 @@
 </section>
 @stop
 @section('moar_scripts')
-<script src="{{ asset('js/projects.js') }}?v=13" nonce="{{ csrf_token() }}"></script>
+<script src="{{ asset('js/projects.js') }}?v=17" nonce="{{ csrf_token() }}"></script>
 @if($tab === 'projects')
 @include('partials.bootstrap-table', ['exportFile' => 'projects-export', 'search' => true])
 @endif

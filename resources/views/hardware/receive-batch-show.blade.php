@@ -68,7 +68,7 @@
                     {{ $item->model_name ?? $notRecorded }}
                     <small class="receipt-subtext">{{ trans('general.serial_number') }}: {{ $item->serial ?: $notRecorded }}</small>
                     <small class="receipt-subtext">{{ trans('general.location') }}: {{ $item->location_name ?? $notRecorded }}</small>
-                    <small class="receipt-subtext">{{ trans('presentation.receive_order') }}: {{ $item->order_number ?? $notRecorded }}</small>
+                    <small class="receipt-subtext">{{ trans('receiving_screen.receipt_order_number') }}: {{ $item->order_number ?? $notRecorded }}</small>
                 </th>
                 <td role="cell"><span class="receipt-cell-label" aria-hidden="true">{{ $columns['previous_tag'] }}</span>{{ $item->previous_tag ?: $notRecorded }}</td>
                 <td role="cell"><span class="receipt-cell-label" aria-hidden="true">{{ $columns['asset_tag'] }}</span><strong>{{ $item->asset_tag }}</strong></td>
@@ -77,7 +77,15 @@
                     <span class="receipt-cell-label" aria-hidden="true">{{ $columns['delivery'] }}</span>
                     @foreach ($deliveryFields as $field)
                         @if (!empty($delivery[$field]))
-                            <small class="receipt-subtext"><strong>{{ trans('intake.'.($field === 'custodian' ? 'delivery_custodian' : $field)) }}</strong>
+                            @php
+                                $deliveryLabel = match ($field) {
+                                    'department' => trans('intake.department').':',
+                                    'responsible_employee_number' => trans('receiving_screen.receipt_responsive_official').':',
+                                    'custodian' => trans('intake.delivery_custodian'),
+                                    default => trans('intake.'.$field),
+                                };
+                            @endphp
+                            <small class="receipt-subtext"><strong>{{ $deliveryLabel }}</strong>
                                 {{ $field === 'destination' ? trans('intake.destination_'.$delivery[$field]) : $delivery[$field] }}
                             </small>
                         @endif

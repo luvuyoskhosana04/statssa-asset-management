@@ -43,7 +43,7 @@ class PredefinedKitPresenter extends Presenter
                 'sortable' => true,
                 'switchable' => true,
                 'title' => trans('general.id'),
-                'visible' => false,
+                'visible' => true,
             ], [
                 'field' => 'name',
                 'scope' => 'col',
@@ -57,7 +57,7 @@ class PredefinedKitPresenter extends Presenter
                 'searchable' => false,
                 'sortable' => true,
                 'title' => trans('general.created_by'),
-                'visible' => false,
+                'visible' => true,
                 'formatter' => 'usersLinkObjFormatter',
             ], [
                 'field' => 'created_at',
@@ -66,7 +66,7 @@ class PredefinedKitPresenter extends Presenter
                 'sortable' => true,
                 'switchable' => true,
                 'title' => trans('general.created_at'),
-                'visible' => false,
+                'visible' => true,
                 'formatter' => 'dateDisplayFormatter',
             ], [
                 'field' => 'updated_at',
@@ -75,7 +75,7 @@ class PredefinedKitPresenter extends Presenter
                 'sortable' => true,
                 'switchable' => true,
                 'title' => trans('general.updated_at'),
-                'visible' => false,
+                'visible' => true,
                 'formatter' => 'dateDisplayFormatter',
             ],
         ];

@@ -3,6 +3,10 @@
 return [
     'accessory_category' => 'Accessory Category',
     'accessory_name' => 'Accessory Name',
+    'accessory_details' => 'Accessory details',
+    'purchase_details' => 'Purchase details',
+    'stock_settings' => 'Stock settings',
+    'additional_details' => 'Additional details',
     'checkout' => 'Checkout Accessory',
     'checkin' => 'Checkin Accessory',
     'create' => 'Create Accessory',
@@ -13,6 +17,7 @@ return [
     'no_default_eula' => 'No primary default EULA found. Add one in Settings.',
     'total' => 'Total',
     'remaining' => 'Avail',
+    'available_quantity' => 'Available',
     'requestable' => 'Users may request this accessory',
     'update' => 'Update Accessory',
     'use_default_eula' => 'Use the <a href="#" data-toggle="modal" data-target="#eulaModal">primary default EULA</a> instead.',

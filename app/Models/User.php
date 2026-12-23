@@ -66,6 +66,24 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         'permissions',
     ];
 
+    public const EMPLOYMENT_TYPES = ['permanent', 'contractor'];
+
+    public const HR_TEXT_FIELDS = [
+        'initials' => 50,
+        'nature_of_appointment_desc' => 250,
+        'cluster_name' => 250,
+        'prog_number' => 250,
+        'division_name' => 250,
+        'component_name' => 250,
+        'office_number' => 250,
+        'programme' => 250,
+        'branch' => 250,
+        'chief_directorate' => 250,
+        'directorate' => 250,
+    ];
+
+    public const HR_DATE_FIELDS = ['hr_record_date', 'appointment_date', 'contract_start_date', 'contract_end_date'];
+
     protected $hidden = [
         'password',
         'remember_token',
@@ -74,6 +92,8 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         'persist_code',
         'two_factor_secret',
         'activation_code',
+        'hr_information',
+        'id_number',
     ];
 
     protected $table = 'users';
@@ -122,6 +142,8 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
     ];
 
     protected $casts = [
+        'hr_information' => 'encrypted:array',
+        'id_number' => 'encrypted',
         'manager_id' => 'integer',
         'location_id' => 'integer',
         'legacy_company_id' => 'integer',

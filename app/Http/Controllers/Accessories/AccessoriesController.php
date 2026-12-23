@@ -45,7 +45,7 @@ class AccessoriesController extends Controller
      */
     public function create(): View
     {
-        $this->authorize('create', Accessory::class);
+        $this->authorize('createFromForm', Accessory::class);
         $category_type = 'accessory';
 
         return view('accessories/edit')->with('category_type', $category_type)
@@ -59,7 +59,7 @@ class AccessoriesController extends Controller
      */
     public function store(ImageUploadRequest $request): RedirectResponse
     {
-        $this->authorize(Accessory::class);
+        $this->authorize('createFromForm', Accessory::class);
 
         // create a new model instance
         $accessory = new Accessory;
@@ -86,13 +86,12 @@ class AccessoriesController extends Controller
         $accessory->default_supplier_id = request('default_supplier_id', request('supplier_id'));
 
         if ($request->has('use_cloned_image')) {
-            $cloned_model_img = Accessory::select('image')->find($request->input('clone_image_from_id'));
-            if ($cloned_model_img) {
-                $new_image_name = 'clone-'.date('U').'-'.$cloned_model_img->image;
-                $new_image = 'accessories/'.$new_image_name;
-                Storage::disk('public')->copy('accessories/'.$cloned_model_img->image, $new_image);
-                $accessory->image = $new_image_name;
-            }
+            $source = Accessory::findOrFail($request->input('clone_image_from_id'));
+            $this->authorize('clone', $source);
+            $new_image_name = 'clone-'.date('U').'-'.$source->image;
+            $new_image = 'accessories/'.$new_image_name;
+            Storage::disk('public')->copy('accessories/'.$source->image, $new_image);
+            $accessory->image = $new_image_name;
 
         } else {
             $accessory = $request->handleImages($accessory);

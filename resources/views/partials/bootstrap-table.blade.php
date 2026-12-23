@@ -1528,7 +1528,7 @@
     });
     @endcan
 
-    @can('create', \App\Models\Accessory::class)
+    @can('createFromForm', \App\Models\Accessory::class)
     // Accessory table buttons
     window.accessoryButtons = () => ({
         btnAdd: {
@@ -1854,14 +1854,14 @@
     // Custom Field table buttons
     window.kitButtons = () => ({
         btnAdd: {
-            text: '{{ trans('general.create') }}',
+            text: '{{ trans('admin/kits/general.create_kit') }}',
             icon: 'fa fa-plus',
             event () {
                 window.location.href = '{{ route('kits.create') }}';
             },
             attributes: {
                 class: 'btn-warning',
-                title: '{{ trans('general.create') }}',
+                title: '{{ trans('admin/kits/general.create_kit') }}',
                 @if ($snipeSettings->shortcuts_enabled == 1)
                 accesskey: 'n'
                 @endif

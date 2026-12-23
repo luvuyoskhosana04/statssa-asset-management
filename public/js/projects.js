@@ -1,5 +1,13 @@
 (function () {
     'use strict';
+    function openReservation() {
+        if (window.location.hash === '#project-reservation') {
+            var reservation = document.getElementById('project-reservation');
+            if (reservation) reservation.open = true;
+        }
+    }
+    openReservation();
+    window.addEventListener('hashchange', openReservation);
     document.querySelectorAll('[data-project-time]').forEach(function (element) {
         var date = new Date(element.dateTime);
         if (!Number.isNaN(date.getTime())) element.textContent = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {dateStyle: 'medium', timeStyle: 'short'}).format(date);
@@ -48,6 +56,9 @@
         if (row.deadline) dates.append(text('small', row.deadline, 'text-muted'));
         return dates.outerHTML;
     };
+    window.projectAccessoriesFormatter = function (value, row) {
+        return link({view_url: row.accessories_url}, String(value ?? 0)).outerHTML;
+    };
     window.projectValueFormatter = function (values) {
         if (!values?.length) return text('span', table.dataset.emptyValue, 'text-muted').outerHTML;
         var group = text('div', '', 'project-directory-value');
@@ -60,23 +71,20 @@
         unavailable.setAttribute('aria-label', table.dataset.notTracked);
         return unavailable.outerHTML;
     };
-    window.projectAssetStatusFormatter = function (statuses) {
-        if (!statuses?.length) return text('span', table.dataset.noAssets, 'text-muted').outerHTML;
+    window.projectAvailabilityFormatter = function (count, row) {
+        if (!row.assets_count) return text('span', table.dataset.noAssets, 'text-muted').outerHTML;
 
-        var strip = text('div', '', 'project-directory-statuses');
-        strip.setAttribute('role', 'group');
-        strip.setAttribute('aria-label', table.dataset.statusLabel);
-        statuses.forEach(function (status) {
-            var segment = text('button', '', 'project-directory-status-segment');
-            segment.type = 'button';
-            segment.style.flexGrow = status.count;
-            segment.style.setProperty('border-radius', '0', 'important');
-            segment.dataset.tone = status.tone || '';
-            if (status.color) segment.style.backgroundColor = status.color;
-            segment.setAttribute('aria-label', status.label + ' · ' + status.count);
-            strip.append(segment);
-        });
-        return strip.outerHTML;
+        var bar = text('button', '', 'project-directory-availability');
+        bar.type = 'button';
+        var ratio = count.toLocaleString() + ' / ' + row.assets_count.toLocaleString();
+        bar.setAttribute('aria-label', table.dataset.availableLabel + ' · ' + ratio);
+        var track = text('span', '', 'project-directory-availability-track');
+        track.setAttribute('aria-hidden', 'true');
+        var fill = text('span', '', 'project-directory-availability-fill');
+        fill.style.width = (count / row.assets_count * 100) + '%';
+        track.append(fill);
+        bar.append(track);
+        return bar.outerHTML;
     };
 
     if (table) {
@@ -85,7 +93,7 @@
         tooltip.setAttribute('role', 'tooltip');
         document.body.append(tooltip);
         var activeSegment = null, pinned = false, closeTimer;
-        var segmentSelector = '.project-directory-status-segment';
+        var segmentSelector = '.project-directory-availability';
 
         function closeStatusTooltip() {
             clearTimeout(closeTimer);

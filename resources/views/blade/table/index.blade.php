@@ -12,6 +12,7 @@
     'sort_order' => 'asc',
     'sort_field' => 'name',
     'aria_labelledby' => null,
+    'empty_message' => null,
 ])
 
 @aware(['name'])
@@ -54,6 +55,7 @@
     data-search="{{ $show_search }}"
     data-footer-style="footerStyle"
     data-show-footer="true"
+    @if ($empty_message) data-empty-message="{{ $empty_message }}" @endif
 
     @if ($presenter)
         data-columns="{{ $presenter }}"

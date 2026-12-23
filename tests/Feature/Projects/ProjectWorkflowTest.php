@@ -16,6 +16,36 @@ use Tests\TestCase;
 
 class ProjectWorkflowTest extends TestCase
 {
+    public function test_project_dispatches_show_only_receipts_the_viewer_can_open(): void
+    {
+        $owner = User::factory()->viewAssets()->checkoutAssets()->create();
+        $other = User::factory()->viewAssets()->checkoutAssets()->create();
+        $project = Project::factory()->create();
+        $location = \App\Models\Location::factory()->create();
+
+        foreach ([$owner, $other] as $user) {
+            DB::table('bulk_checkout_batches')->insert([
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'created_by' => $user->id,
+                'request_hash' => str_repeat('0', 64),
+                'mode' => 'location',
+                'target_type' => \App\Models\Location::class,
+                'target_id' => $location->id,
+                'target_name' => $location->name,
+                'project_id' => $project->id,
+                'source' => '{}',
+                'items' => json_encode([['name' => 'Dispatch equipment '.$user->id, 'quantity' => 2, 'status' => 'In Transit']]),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $url = route('projects.show', [$project, 'tab' => 'dispatches']);
+        $this->actingAs($owner)->get($url)->assertOk()
+            ->assertSee('Dispatch equipment '.$owner->id)->assertDontSee('Dispatch equipment '.$other->id);
+        $this->actingAs(User::factory()->viewAssets()->create())->get($url)->assertForbidden();
+    }
+
     public function test_historical_project_members_remain_visible_without_becoming_eligible_for_checkout(): void
     {
         [, $project, $worker, , $session] = $this->context();
@@ -34,13 +64,16 @@ class ProjectWorkflowTest extends TestCase
         $accessory = \App\Models\Accessory::factory()->create();
         $location = \App\Models\Location::factory()->create(['name' => 'Accessory allocation office']);
         $project->accessories()->attach($accessory, ['qty' => 3, 'reference' => 'LEGACY-ALLOC-1', 'from_location_id' => $location->id]);
+        $order = \App\Models\Order::create(['order_number' => 'PROJECT-ACCESSORY-ORDER', 'currency' => 'ZAR']);
+        $accessory->orderItems()->create(['order_id' => $order->id, 'qty' => 10, 'price' => 25]);
         $this->actingAs(User::factory()->admin()->create());
-        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['accessories_count' => 3]);
+        $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonFragment(['accessories_count' => 3])
+            ->assertJsonPath('rows.0.purchase_values', ['R 75.00']);
         $this->get(route('projects.show', [$project, 'tab' => 'accessories']))->assertOk()
             ->assertSee($accessory->name)->assertSee('LEGACY-ALLOC-1');
         $this->get(route('projects.show', [$project, 'tab' => 'locations']))->assertOk()->assertSee($location->name);
         $this->get(route('projects.index', ['tab' => 'analytics']))->assertOk()
-            ->assertViewHas('analytics', fn ($data) => $data['accessories'] === 3);
+            ->assertViewHas('analytics', fn ($data) => $data['accessories'] === 3 && $data['value'] === 7500);
         $this->actingAs(User::factory()->viewAssets()->create());
         $this->getJson(route('projects.index', ['table' => 1]))->assertOk()->assertJsonMissingPath('rows.0.accessories_count');
         $this->get(route('projects.show', [$project, 'tab' => 'accessories']))->assertForbidden();
@@ -114,8 +147,9 @@ class ProjectWorkflowTest extends TestCase
         $project = Project::factory()->create();
         $office = \App\Models\Location::factory()->create(['currency' => 'ZAR']);
         $otherOffice = \App\Models\Location::factory()->create(['currency' => 'ZAR']);
+        $ready = Statuslabel::factory()->readyToDeploy()->create();
         foreach ([[$office, 12], [$otherOffice, 70]] as [$location, $amount]) {
-            $asset = Asset::factory()->create(['location_id' => $location->id, 'purchase_cost' => $amount]);
+            $asset = Asset::factory()->create(['location_id' => $location->id, 'purchase_cost' => $amount, 'status_id' => $ready->id, 'assigned_to' => null]);
             $project->assets()->attach($asset, ['original_status_id' => $asset->status_id, 'reserved_by' => $user->id]);
         }
 
@@ -123,7 +157,8 @@ class ProjectWorkflowTest extends TestCase
         $this->get(route('projects.index', ['tab' => 'analytics'] + $scope))
             ->assertOk()->assertViewHas('analytics', fn ($data) => $data['assets'] === 1 && $data['value'] === 1200);
         $this->getJson(route('projects.index', ['table' => 1] + $scope))
-            ->assertOk()->assertJsonPath('rows.0.assets_count', 1)->assertJsonPath('rows.0.purchase_values', ['R 12.00']);
+            ->assertOk()->assertJsonPath('rows.0.assets_count', 1)->assertJsonPath('rows.0.available_assets_count', 1)
+            ->assertJsonPath('rows.0.purchase_values', ['R 12.00']);
         $this->get(route('projects.index', ['tab' => 'analytics', 'export' => 1] + $scope))
             ->assertOk()->assertDownload('project-portfolio.csv');
     }
@@ -395,6 +430,7 @@ class ProjectWorkflowTest extends TestCase
         $this->getJson(route('projects.index', ['table' => 1, 'show' => 'attention', 'project_status' => 'active']))->assertOk()
             ->assertJsonPath('total', 1)->assertJsonPath('rows.0.code', $project->code)
             ->assertJsonPath('rows.0.assets_count', 1)->assertJsonPath('rows.0.offices_count', 1)
+            ->assertJsonPath('rows.0.available_assets_count', 0)
             ->assertJsonPath('rows.0.attention_count', 1)->assertJsonPath('rows.0.assets_by_status.0.count', 1)
             ->assertJsonPath('rows.0.purchase_values.0', 'R 120.50');
         $this->getJson(route('projects.index', ['table' => 1, 'show' => 'attention', 'project_status' => 'planned']))
@@ -403,6 +439,9 @@ class ProjectWorkflowTest extends TestCase
             ->assertSee($office->name)->assertSee('R 120.50');
         $this->get(route('projects.show', [$project, 'tab' => 'assets', 'stage' => 'attention', 'search' => $asset->asset_tag]))
             ->assertOk()->assertSee($asset->asset_tag)->assertSee($employee->display_name)->assertSee(trans('projects.overdue'));
+        $officeExport = $this->get(route('projects.show', [$project, 'tab' => 'assets', 'office' => $office->id, 'export' => 1]));
+        $officeExport->assertDownload('project-office-assets.csv');
+        $this->assertStringContainsString($asset->asset_tag, $officeExport->streamedContent());
         $this->get(route('projects.show', [$project, 'tab' => 'people', 'employee' => $employee->id]))->assertOk()
             ->assertSee($employee->display_name)->assertSee('Field Supervisor')->assertSee('R 120.50');
         $this->get(route('projects.show', [$later, 'tab' => 'people', 'employee' => $employee->id]))->assertNotFound();

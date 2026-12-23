@@ -33,11 +33,19 @@
             <th scope="col">{{ trans('projects.membership') }}</th>
             <th scope="col">{{ trans('projects.appointment') }}</th>
             <th scope="col">{{ trans('projects.employee_end') }}</th>
-            <th scope="col">{{ trans('projects.items_held') }}</th>
+            <th scope="col" class="text-right">{{ trans('projects.items_held') }}</th>
+            @if ($counts['accessories'] !== null)<th scope="col" class="text-right">{{ trans('projects.accessories') }}</th>@endif
+            @can('view', \App\Models\Consumable::class)<th scope="col" class="text-right">{{ trans('general.consumables') }}</th>@endcan
+            @can('view', \App\Models\Component::class)<th scope="col" class="text-right">{{ trans('general.components') }}</th>@endcan
+            <th scope="col" class="text-right">{{ trans('projects.purchase_value') }}</th>
             <th scope="col">{{ trans('general.action') }}</th>
         </tr></thead>
         <tbody>
         @forelse ($members as $member)
+            @php
+                $memberAssets = $assetDetails->only($project->assets->where('assigned_type', \App\Models\User::class)->where('assigned_to', $member->id)->modelKeys());
+                $memberValues = $memberAssets->whereNotNull('value')->groupBy('currency')->map->sum('value');
+            @endphp
             <tr>
                 <th scope="row"><a href="{{ route('projects.show', [$project, 'tab' => 'people', 'employee' => $member->id]) }}">{{ $member->display_name }}</a><small class="text-muted">{{ $member->employee_num ?: $member->username }}</small></th>
                 <td>{{ $member->location?->name ?? trans('general.unassigned') }}</td>
@@ -47,11 +55,15 @@
                 </td>
                 <td>{{ $member->jobtitle ?: trans('projects.not_recorded') }}</td>
                 <td>{{ $member->end_date ? \Illuminate\Support\Carbon::parse($member->end_date)->translatedFormat('d M Y') : trans('projects.not_recorded') }}</td>
-                <td>{{ number_format($project->assets->where('assigned_type', \App\Models\User::class)->where('assigned_to', $member->id)->count()) }}</td>
+                <td class="text-right">{{ number_format($memberAssets->count()) }}</td>
+                @if ($counts['accessories'] !== null)<td class="text-right">{{ trans('projects.not_recorded') }}</td>@endif
+                @can('view', \App\Models\Consumable::class)<td class="text-right">{{ trans('projects.not_recorded') }}</td>@endcan
+                @can('view', \App\Models\Component::class)<td class="text-right">{{ trans('projects.not_recorded') }}</td>@endcan
+                <td class="text-right">@forelse ($memberValues as $currency => $cents)<div>{{ Helper::currencyDisplayLabel($currency) }} {{ number_format($cents / 100, 2) }}</div>@empty{{ trans('projects.not_recorded') }}@endforelse</td>
                 <td><a href="{{ route('projects.show', [$project, 'tab' => 'people', 'employee' => $member->id]) }}">{{ trans('projects.employee_review') }}</a></td>
             </tr>
         @empty
-            <tr><td colspan="7" class="project-empty">{{ trans('projects.no_members') }}</td></tr>
+            <tr><td colspan="{{ 8 + (int) ($counts['accessories'] !== null) + (int) Gate::allows('view', \App\Models\Consumable::class) + (int) Gate::allows('view', \App\Models\Component::class) }}" class="project-empty">{{ trans('projects.no_members') }}</td></tr>
         @endforelse
         </tbody>
     </table>

@@ -155,7 +155,7 @@ abstract class Presenter
                 'technical' => ['checkbox', 'name', 'product_key', 'license_name', 'license_email', 'maintained', 'reassignable', 'actions'],
             ],
             'accessories' => [
-                'working' => ['checkbox', 'name', 'remaining', 'min_amt', 'presentation_stock_state', 'location', 'change', 'available_actions'],
+                'working' => ['checkbox', 'name', 'image', 'category', 'model_number', 'location', 'min_amt', 'qty', 'checkouts_count', 'remaining', 'percent_remaining', 'presentation_stock_state', 'purchase_cost', 'orders', 'total_cost', 'change', 'available_actions'],
                 'finance' => ['name', 'qty', 'purchase_cost', 'total_cost', 'orders', 'available_actions'],
                 'technical' => ['name', 'category', 'model_number', 'manufacturer', 'supplier', 'notes', 'available_actions'],
             ],
@@ -170,7 +170,7 @@ abstract class Presenter
                 'technical' => ['name', 'serial', 'category', 'model_number', 'manufacturer', 'supplier', 'notes', 'actions'],
             ],
             'users' => [
-                'working' => ['checkbox', 'name', 'username', 'email', 'department', 'location', 'activated', 'actions'],
+                'working' => ['checkbox', 'name', 'username', 'employee_num', 'jobtitle', 'email', 'department', 'location', 'notes', 'groups', 'activated', 'actions'],
                 'technical' => ['checkbox', 'name', 'employee_num', 'jobtitle', 'manager', 'groups', 'activated', 'last_login', 'actions'],
                 'lifecycle' => ['checkbox', 'name', 'assets_count', 'licenses_count', 'accessories_count', 'consumables_count', 'manages_users_count', 'manages_locations_count', 'actions'],
             ],

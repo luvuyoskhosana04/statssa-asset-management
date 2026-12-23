@@ -33,9 +33,7 @@ Route::group([
     )->name('kits.licenses.update');
 
     Route::get('licenses/{license_id}/edit', [Kits\PredefinedKitsController::class, 'editLicense'])
-        ->name('kits.licenses.edit')
-        ->breadcrumbs(fn (Trail $trail) => $trail->parent('settings.index')
-            ->push(trans('admin/settings/general.backups'), route('kits.licenses.edit')));
+        ->name('kits.licenses.edit');
 
     Route::delete('licenses/{license_id}',
         [Kits\PredefinedKitsController::class, 'detachLicense']

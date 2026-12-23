@@ -117,7 +117,7 @@ class UserPresenter extends Presenter
                 'searchable' => true,
                 'sortable' => true,
                 'switchable' => true,
-                'title' => trans('admin/users/table.title'),
+                'title' => trans('admin/users/table.job_title_description'),
                 'visible' => true,
                 'formatter' => 'usersLinkFormatter',
             ],

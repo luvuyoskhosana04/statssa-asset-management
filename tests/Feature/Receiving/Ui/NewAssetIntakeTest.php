@@ -41,7 +41,8 @@ class NewAssetIntakeTest extends TestCase
     {
         $this->actingAs(User::factory()->superuser()->create());
         $this->get(route('hardware.receive.create', ['layout' => 'scan']))
-            ->assertOk()->assertSee('Scan to Receive')->assertSee('Scan and confirm an asset')->assertSee('Order number (optional)')->assertDontSee('Sample data');
+            ->assertOk()->assertSee('Scan to Receive')->assertSee('Scan and confirm an asset')
+            ->assertSee('<label for="receiving-order">Order number</label>', false)->assertDontSee('Sample data');
         $body = $this->body() + $this->twoScanSettings();
         $body['intake_mode'] = 'two_scan';
         $body['items'] = [

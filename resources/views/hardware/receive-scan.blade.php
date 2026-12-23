@@ -34,8 +34,8 @@
             <div class="box-body">
                 <div class="receiving-detail-fields">
                     <div>
-                        <label for="receiving-order">{{ trans('receiving_screen.optional_order') }}</label>
-                        <input id="receiving-order" class="form-control" maxlength="191" value="{{ $sample ? 'ORD-2026-1042' : '' }}">
+                        <label for="receiving-order">{{ trans('presentation.receive_order') }}</label>
+                        <input id="receiving-order" class="form-control" data-hide-optional-label maxlength="191" value="{{ $sample ? 'ORD-2026-1042' : '' }}">
                     </div>
                     <div>
                         <label for="receiving-location">{{ trans('receiving_screen.receiving_location') }}</label>

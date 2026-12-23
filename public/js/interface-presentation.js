@@ -900,9 +900,8 @@
             if (form.matches('[data-permission-editor]') || !form.querySelector('.form-group')) return;
             if (!states.has(form)) {
                 states.set(form, {serverErrors: new Map()}); form.classList.add('form-ui-ready');
-                const guide = el('p', 'form-field-guidance', t('form_guidance'));
                 const panel = form.querySelector('.box-body, .tab-content');
-                if (panel) panel.prepend(guide);
+                if (panel && !form.hasAttribute('data-required-only')) panel.prepend(el('p', 'form-field-guidance', t('form_guidance')));
             }
             form.querySelectorAll('.form-group').forEach(row => {
                 const controls = Array.from(row.querySelectorAll('input:not([type=hidden]):not([type=submit]),select,textarea')).filter(c => c.closest('.form-group') === row && c.name);
@@ -931,10 +930,12 @@
                     if (fields.length) {
                         const required = fields.some(c => c.required || c.getAttribute('aria-required') === 'true' || ($(form).data('validator') && $(c).rules().required === true));
                         let status = label.querySelector('.form-field-status');
-                        if (!status) { status = el('span', 'form-field-status'); label.append(status); }
-                        const text = t(required ? 'form_required' : 'form_optional');
-                        if (status.textContent !== text) status.textContent = text;
-                        status.dataset.required = String(required);
+                        if (required || !form.hasAttribute('data-required-only')) {
+                            if (!status) { status = el('span', 'form-field-status'); label.append(status); }
+                            const text = t(required ? 'form_required' : 'form_optional');
+                            if (status.textContent !== text) status.textContent = text;
+                            status.dataset.required = String(required);
+                        } else status?.remove();
                     }
                 } else if (!label && row.querySelector(':scope > div[class*="offset"]')) row.classList.add('form-ui-checkrow');
                 controls.forEach(control => {

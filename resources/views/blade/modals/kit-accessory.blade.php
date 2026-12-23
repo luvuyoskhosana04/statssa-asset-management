@@ -3,6 +3,7 @@
     :title="trans('admin/kits/general.append_accessory')"
     :action="route('api.kits.accessories.store', $kitId)"
     submitToSelect2
+    form_attrs="data-required-only"
 >
     <x-input.accessory-select
         name="accessory"

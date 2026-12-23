@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Rules\UserCannotSwitchCompaniesIfItemsAssigned;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class SaveUserRequest extends FormRequest
@@ -76,6 +77,20 @@ class SaveUserRequest extends FormRequest
 
             default:
                 break;
+        }
+
+        if ($this->routeIs('users.store', 'users.update')) {
+            $hrFields = ['employment_type', ...array_keys(User::HR_TEXT_FIELDS), ...User::HR_DATE_FIELDS];
+            $rules['hr_information'] = 'sometimes|array:'.implode(',', $hrFields);
+            $rules['hr_information.employment_type'] = ['nullable', Rule::in(User::EMPLOYMENT_TYPES)];
+            foreach (User::HR_TEXT_FIELDS as $field => $limit) {
+                $rules['hr_information.'.$field] = 'nullable|string|max:'.$limit;
+            }
+            foreach (User::HR_DATE_FIELDS as $field) {
+                $rules['hr_information.'.$field] = 'nullable|date_format:Y-m-d';
+            }
+            $rules['id_number'] = 'nullable|digits:13';
+            $rules['remove_id_number'] = 'sometimes|boolean';
         }
 
         return $rules;

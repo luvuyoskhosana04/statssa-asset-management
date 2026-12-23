@@ -8,12 +8,11 @@ body.ui-refresh #adjustQuantityModal .modal-body{padding:22px 24px;overflow-y:au
 body.ui-refresh #adjustQuantityForm .ui-form-estimate{display:none}
 body.ui-refresh #adjustQuantityModal .modal-footer{flex-shrink:0;background:var(--ui-surface);border-top:1px solid var(--ui-line);padding:16px 24px}
 body.ui-refresh #adjustQuantityModal .modal-footer .btn{min-height:44px;padding:10px 18px}
-body.ui-refresh #adjustQuantityModal .quantity-balance{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;padding:18px 20px;margin-bottom:20px;border:1px solid var(--ui-line);border-radius:18px;background:var(--ui-soft)}
+body.ui-refresh #adjustQuantityModal .quantity-balance{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:20px;padding:18px 20px;margin-bottom:20px;border:1px solid var(--ui-line);border-radius:18px;background:var(--ui-soft)}
 body.ui-refresh #adjustQuantityModal .quantity-balance>div{display:flex;flex-direction:column;gap:8px}
 body.ui-refresh #adjustQuantityModal .quantity-balance>div:last-child{text-align:end}
 body.ui-refresh #adjustQuantityModal .quantity-balance span{font-size:12px;color:var(--ui-muted)}
 body.ui-refresh #adjustQuantityModal .quantity-balance strong{font-size:30px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ui-ink)}
-body.ui-refresh #adjustQuantityModal .quantity-balance .quantity-balance-delta{border:1px solid var(--ui-line);border-radius:999px;padding:6px 10px;background:var(--ui-surface);font-weight:600;color:var(--ui-ink);font-variant-numeric:tabular-nums}
 body.ui-refresh #adjustQuantityModal .quantity-adjust-modes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
 body.ui-refresh #adjustQuantityModal .quantity-adjust-modes button{border:1px solid var(--ui-line);border-radius:999px;padding:10px 16px;min-height:44px;background:var(--ui-surface);color:var(--ui-muted);font-size:13px}
 body.ui-refresh #adjustQuantityModal .quantity-adjust-modes button[aria-pressed=true]{background:var(--ui-selection);color:var(--ui-ink);border-color:var(--ui-action-edge);font-weight:600}

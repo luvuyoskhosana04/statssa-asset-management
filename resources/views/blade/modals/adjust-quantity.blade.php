@@ -5,7 +5,7 @@
     id="adjustQuantityModal"
     stacked
     :submit_label="trans('presentation.adjust_save')"
-    form_attrs='id="adjustQuantityForm" enctype="multipart/form-data"'
+    form_attrs='id="adjustQuantityForm" enctype="multipart/form-data" data-required-only'
 >
     <x-slot:header>
         <h4 class="modal-title" id="adjustQuantityModalLabel">
@@ -21,13 +21,18 @@
             'audit' => trans('presentation.adjust_audit_help'),
             'reason' => trans('presentation.adjust_reason_placeholder'),
             'quantity' => trans('presentation.adjust_quantity_placeholder'),
+            'purchase_details' => trans('presentation.adjust_details'),
+            'adjustment_details' => trans('presentation.adjust_date_attachment'),
             'close' => trans('general.close'),
         ];
     @endphp
     <div class="quantity-balance" data-adjust-copy="{{ json_encode($quantityAdjustmentCopy) }}">
         <div><span>{{ trans('presentation.adjust_available_now') }}</span><strong class="adjust-quantity-available"></strong></div>
-        <span class="quantity-balance-delta" id="adjustQuantityDelta" aria-label="{{ trans('presentation.adjust_change') }}">...</span>
-        <div><span>{{ trans('presentation.adjust_available_after') }}</span><strong id="adjustQuantityAfter" aria-live="polite">...</strong></div>
+        <div aria-live="polite" aria-atomic="true">
+            <span>{{ trans('presentation.adjust_available_after') }}</span>
+            <strong id="adjustQuantityAfter" hidden></strong>
+            <span id="adjustQuantityAfterHint">{{ trans('presentation.adjust_preview_hint') }}</span>
+        </div>
     </div>
     <div class="quantity-adjust-modes" role="group" aria-label="{{ trans('presentation.adjust_mode') }}">
         <button type="button" data-adjust-mode="add" aria-pressed="true">{{ trans('presentation.adjust_add') }}</button>
@@ -61,7 +66,7 @@
     />
 
     <details class="quantity-record-details" id="adjustQuantityDetails">
-        <summary>{{ trans('presentation.adjust_details') }}</summary>
+        <summary id="adjustQuantityDetailsHeading">{{ trans('presentation.adjust_details') }}</summary>
         <div class="quantity-record-body">
     {{-- Acquisition-only fields (order_number, supplier, unit cost,
          currency). Shown for positive qty changes and hidden by snipeit.js
@@ -187,9 +192,9 @@
 
 @once
 @push('css')
-<link rel="stylesheet" href="{{ asset('css/quantity-adjustment.css') }}?v=4">
+<link rel="stylesheet" href="{{ asset('css/quantity-adjustment.css') }}?v=5">
 @endpush
 @push('js')
-<script defer src="{{ asset('js/quantity-adjustment.js') }}?v=5" nonce="{{ csrf_token() }}"></script>
+<script defer src="{{ asset('js/quantity-adjustment.js') }}?v=6" nonce="{{ csrf_token() }}"></script>
 @endpush
 @endonce

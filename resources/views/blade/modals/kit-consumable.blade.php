@@ -3,6 +3,7 @@
     :title="trans('admin/kits/general.append_consumable')"
     :action="route('api.kits.consumables.store', $kitId)"
     submitToSelect2
+    form_attrs="data-required-only"
 >
     <x-input.consumable-select
         name="consumable"

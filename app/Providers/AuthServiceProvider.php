@@ -131,7 +131,7 @@ class AuthServiceProvider extends ServiceProvider
          * This is where we set the superadmin permission to allow superadmins to be able to do everything within the system.
          */
         Gate::before(function ($user, $ability, $arguments) {
-            // Inventory is registered through receiving or imports, including for superusers.
+            // Inventory uses receiving or imports unless its web workflow explicitly authorizes creation.
             $subject = $arguments[0] ?? null;
             $model = is_object($subject) ? get_class($subject) : $subject;
             if (in_array($ability, ['create', 'clone'], true)
@@ -384,7 +384,8 @@ class AuthServiceProvider extends ServiceProvider
                 }
             }
 
-            return $user->can('audit', Asset::class)
+            return $user->can('createFromForm', Accessory::class)
+                || $user->can('audit', Asset::class)
                 || $user->hasAccess('reports.view');
         });
 

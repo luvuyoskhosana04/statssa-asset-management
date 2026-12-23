@@ -19,14 +19,13 @@
     <!-- col-md-8 -->
     <div class="{{ isset($container_classes) ? $container_classes : 'col-lg-8 col-lg-offset-2 col-md-10 col-md-offset-1 col-sm-12 col-sm-offset-0'}}">
 
-        <form @isset($stepper) data-stepper="{{ $stepper }}" data-editing="{{ $item->exists ? 'true' : 'false' }}" @endisset id="create-form" class="form-horizontal" method="post" action="{{ (isset($formAction)) ? $formAction : \Request::url()  }}" autocomplete="off" role="form" enctype="multipart/form-data">
+        <form @isset($stepper) data-stepper="{{ $stepper }}" data-editing="{{ $item->exists ? 'true' : 'false' }}" @endisset @if ($requiredOnly ?? false) data-required-only @endif id="create-form" class="form-horizontal" method="post" action="{{ (isset($formAction)) ? $formAction : \Request::url()  }}" autocomplete="off" role="form" enctype="multipart/form-data">
 
         <!-- box -->
         <div class="box box-default">
+            @if ((isset($topSubmit) && ($topSubmit=='true')) || (isset($item->id)))
             <!-- box-header -->
             <div class="box-header with-border">
-
-                @if ((isset($topSubmit) && ($topSubmit=='true')) || (isset($item->id)))
 
                 <div class="col-md-12 box-title text-right" style="padding: 0px; margin: 0px;">
                         <div class="col-md-9 text-left">

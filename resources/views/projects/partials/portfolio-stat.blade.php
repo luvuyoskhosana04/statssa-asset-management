@@ -9,5 +9,6 @@
             @isset($stat['unit'])<small>{{ $stat['unit'] }}</small>@endisset
         </div>
         @isset($stat['help'])<p>{{ $stat['help'] }}</p>@endisset
+        @isset($stat['amount'])<p><strong>{{ $stat['amount'] }}</strong></p>@endisset
     </div>
 </section>

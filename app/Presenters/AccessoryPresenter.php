@@ -118,12 +118,8 @@ class AccessoryPresenter extends Presenter
                 'scope' => 'col',
                 'searchable' => false,
                 'sortable' => true,
-                // Kept hidden by default so the primary "% Remaining"
-                // progress bar column stays the headline signal; users
-                // who want raw-count sorting can toggle this on via
-                // the bootstrap-table column picker (issue #18505).
                 'visible' => false,
-                'title' => trans('admin/accessories/general.remaining'),
+                'title' => trans('admin/accessories/general.available_quantity'),
                 'footerFormatter' => 'qtySumFormatter',
                 'class' => 'text-right text-padding-number-cell',
             ], [
